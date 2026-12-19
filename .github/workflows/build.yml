@@ -1,0 +1,73 @@
+name: Build Drip app
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    name: Analyze, test & web preview
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter --version
+      - run: flutter create --platforms=web --org com.dripsyr --project-name drip .
+      - run: flutter pub get
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos
+        continue-on-error: true
+      - name: Test
+        run: flutter test
+        continue-on-error: true
+      - name: Build web preview
+        run: flutter build web --release --no-tree-shake-icons
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-preview
+          path: build/web
+          retention-days: 7
+
+  ios:
+    name: Build unsigned IPA
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter create --platforms=ios --org com.dripsyr --project-name drip .
+      - run: bash ci/setup_ios.sh
+      - run: flutter pub get
+      - name: Build iOS (no codesign)
+        run: flutter build ios --release --no-codesign
+      - name: Package IPA
+        run: |
+          rm -rf Payload Drip.ipa
+          mkdir Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qry Drip.ipa Payload
+          ls -lh Drip.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Drip-ipa
+          path: Drip.ipa
+          retention-days: 30
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Drip iOS build ${{ github.run_number }}
+          body: |
+            ملف IPA غير موقّع لتطبيق Drip.
+            نزّله على الآيفون عن طريق Sideloadly أو AltStore بحساب Apple العادي.
+          files: Drip.ipa
+          prerelease: false

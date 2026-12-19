@@ -1,0 +1,22 @@
+# Flutter / Dart
+.dart_tool/
+.packages
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+build/
+*.iml
+.idea/
+.vscode/
+.DS_Store
+
+# المجلدات المولدة بالـ CI
+/ios/
+/web/
+/android/
+/macos/
+/linux/
+/windows/
+Payload/
+*.ipa
