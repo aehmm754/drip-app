@@ -34,6 +34,15 @@ jobs:
           name: web-preview
           path: build/web
           retention-days: 7
+      - name: Push web preview branch
+        run: |
+          cd build/web
+          git init -q -b web-preview
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add -A
+          git commit -qm "web preview ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" web-preview
 
   ios:
     name: Build unsigned IPA
