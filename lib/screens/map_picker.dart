@@ -358,11 +358,10 @@ class _MapPickerScreenState extends State<MapPickerScreen> {
               const SizedBox(height: 10),
               Row(children: [
                 Expanded(
-                  child: Pill('موقعي الحالي', icon: Lu.crosshair, bg: Colors.white, fg: DripColors.stone800, border: const BorderSide(color: DripColors.stone300), onTap: _gps),
+                  child: Pill('موقعي الحالي', fontSize: 13, icon: Lu.crosshair, bg: Colors.white, fg: DripColors.stone800, border: const BorderSide(color: DripColors.stone300), onTap: _gps),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  flex: 2,
                   child: Pill('تأكيد الموقع', icon: Lu.check, onTap: picked ? () => Navigator.pop(context, center) : null),
                 ),
               ]),

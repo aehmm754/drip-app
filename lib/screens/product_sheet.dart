@@ -158,6 +158,7 @@ class _ProductSheetState extends State<ProductSheet> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Stack(children: [
                 Container(
+                  width: double.infinity,
                   height: mq.size.width * .82,
                   margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
                   decoration: BoxDecoration(color: DripColors.stone50, borderRadius: BorderRadius.circular(22)),
