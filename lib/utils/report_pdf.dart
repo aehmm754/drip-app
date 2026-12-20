@@ -695,7 +695,7 @@ extension _SalesDrawing on _Pages {
 
 // جدول المبيعات: # | الزبون والتاريخ | العدد | السعر / التكلفة | النقل | القبض | الربح
 const List<double> _saleCols = <double>[50, 236, 120, 176, 156, 196, 194];
-const List<String> _saleTitles = <String>['#', 'الزبون / التاريخ', 'العدد', 'سعر / تكلفة القطعة', 'النقل', 'القبض', 'الربح'];
+const List<String> _saleTitles = <String>['#', 'الزبون / التاريخ', 'العدد', 'سعر / كلفة', 'النقل', 'القبض', 'الربح'];
 
 // جدول الزبائن: # | الزبون | عدد البيعات | القطع | القبض | الربح
 const List<double> _custCols = <double>[50, 300, 140, 170, 234, 234];
@@ -887,7 +887,7 @@ Future<Uint8List> buildSalePdf(Sale s, {required bool internal}) async {
 
   // معلومات البيعة
   await pages.heading('معلومات البيعة');
-  const double boxH = 150;
+  const double boxH = 104;
   final ui.RRect info = ui.RRect.fromRectAndRadius(
     ui.Rect.fromLTWH(_margin, pages.y, _contentW, boxH),
     const ui.Radius.circular(16),

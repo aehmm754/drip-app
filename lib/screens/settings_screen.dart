@@ -172,7 +172,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       }
       final int count = await c.database.importAll(decoded);
       await c.reloadFromDatabase();
-      messenger.showSnackBar(SnackBar(content: Text('تمت استعادة $count دفعة بنجاح')));
+      messenger.showSnackBar(SnackBar(content: Text('تمت استعادة البيانات بنجاح ($count دفعة مصاريف + المبيعات والإنتاج)')));
     } on FormatException catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
     } catch (e) {
@@ -302,7 +302,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
         ),
         subtitle: Text(
-          n.count == 0 ? 'لا توجد دفعات' : '${n.count} دفعة',
+          n.count == 0 ? 'لا توجد عمليات' : '${n.count} عملية',
           style: const TextStyle(fontSize: 13, color: AppColors.muted),
         ),
         trailing: PopupMenuButton<String>(

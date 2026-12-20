@@ -262,9 +262,13 @@ class _ProductionScreenState extends State<ProductionScreen> {
                   height: 46,
                   decoration: BoxDecoration(color: p.color, borderRadius: BorderRadius.circular(14)),
                   alignment: Alignment.center,
-                  child: Text(
-                    p.shortTitle,
-                    style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w700),
+                  padding: const EdgeInsets.all(5),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      p.shortTitle,
+                      style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 12),

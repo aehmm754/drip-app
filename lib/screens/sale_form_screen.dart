@@ -327,8 +327,8 @@ class _SaleFormScreenState extends State<SaleFormScreen> {
                   Expanded(
                     child: _numberField(
                       controller: _costCtrl,
-                      label: 'كم كلّفتني القطعة *',
-                      icon: Icons.construction,
+                      label: 'كلفة القطعة *',
+                      helper: 'كم كلّفتني القطعة',
                       validator: (String? v) => parseAmount(v ?? '') == null ? 'مطلوب' : null,
                     ),
                   ),
@@ -336,8 +336,8 @@ class _SaleFormScreenState extends State<SaleFormScreen> {
                   Expanded(
                     child: _numberField(
                       controller: _priceCtrl,
-                      label: 'سعر بيع القطعة *',
-                      icon: Icons.sell_outlined,
+                      label: 'سعر القطعة *',
+                      helper: 'بكم بعت القطعة',
                       validator: (String? v) => (parseAmount(v ?? '') ?? 0) <= 0 ? 'مطلوب' : null,
                     ),
                   ),
@@ -428,7 +428,8 @@ class _SaleFormScreenState extends State<SaleFormScreen> {
   Widget _numberField({
     required TextEditingController controller,
     required String label,
-    required IconData icon,
+    IconData? icon,
+    String? helper,
     bool big = false,
     String? Function(String?)? validator,
   }) {
@@ -439,7 +440,10 @@ class _SaleFormScreenState extends State<SaleFormScreen> {
       textDirection: TextDirection.ltr,
       textAlign: TextAlign.right,
       style: TextStyle(fontSize: big ? 26 : 19, fontWeight: FontWeight.w700),
-      decoration: fieldDecoration(label: label, icon: icon),
+      decoration: fieldDecoration(label: label, icon: icon).copyWith(
+        helperText: helper,
+        helperStyle: const TextStyle(fontSize: 12, color: AppColors.muted),
+      ),
       validator: validator,
     );
   }
@@ -473,8 +477,8 @@ class _SaleFormScreenState extends State<SaleFormScreen> {
               Expanded(
                 child: _numberField(
                   controller: _capacityCtrl,
-                  label: 'حمولة السيارة (قطعة)',
-                  icon: Icons.inventory_2_outlined,
+                  label: 'حمولة السيارة',
+                  helper: 'كم قطعة بالنقلة',
                 ),
               ),
               const SizedBox(width: 10),
@@ -482,7 +486,7 @@ class _SaleFormScreenState extends State<SaleFormScreen> {
                 child: _numberField(
                   controller: _tripFeeCtrl,
                   label: 'أجرة النقلة',
-                  icon: Icons.payments_outlined,
+                  helper: 'أجرة النقلة الواحدة',
                 ),
               ),
             ],
