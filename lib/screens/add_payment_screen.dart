@@ -188,8 +188,8 @@ class _AddPaymentScreenState extends State<AddPaymentScreen> {
 
     return Scaffold(
       appBar: brandAppBar(
-        _isEditing ? 'تعديل دفعة - ${cat.shortTitle}' : 'دفعة جديدة - ${cat.shortTitle}',
-        color: color,
+        _isEditing ? 'تعديل دفعة' : 'دفعة جديدة',
+        subtitle: cat.title,
       ),
       body: SafeArea(
         child: Form(
@@ -198,6 +198,8 @@ class _AddPaymentScreenState extends State<AddPaymentScreen> {
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
             children: <Widget>[
+              _buildCategoryBanner(cat),
+              const SizedBox(height: 18),
               // ---- اسم المستلم
               TextFormField(
                 controller: _nameCtrl,
@@ -282,7 +284,9 @@ class _AddPaymentScreenState extends State<AddPaymentScreen> {
                       ),
                       selected: currency == code,
                       showCheckmark: false,
-                      selectedColor: color,
+                      selectedColor: AppColors.navy,
+                      side: BorderSide(color: currency == code ? AppColors.navy : AppColors.line),
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                       backgroundColor: Colors.white,
                       onSelected: (bool _) => setState(() => _currency = code),
                     ),
@@ -314,17 +318,20 @@ class _AddPaymentScreenState extends State<AddPaymentScreen> {
               FilledButton.icon(
                 onPressed: _saving ? null : () => _save(addAnother: false),
                 style: FilledButton.styleFrom(
-                  backgroundColor: color,
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size.fromHeight(60),
-                  textStyle: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  backgroundColor: AppColors.orange,
+                  foregroundColor: AppColors.navyDark,
+                  disabledBackgroundColor: AppColors.orange.withAlpha(120),
+                  minimumSize: const Size.fromHeight(62),
+                  elevation: 3,
+                  shadowColor: AppColors.orange.withAlpha(120),
+                  textStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 20, fontWeight: FontWeight.w700),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
                 ),
                 icon: _saving
                     ? const SizedBox(
                         width: 22,
                         height: 22,
-                        child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white),
+                        child: CircularProgressIndicator(strokeWidth: 2.5, color: AppColors.navyDark),
                       )
                     : const Icon(Icons.check_circle_outline, size: 26),
                 label: Text(_isEditing ? 'حفظ التعديل' : 'حفظ الدفعة'),
@@ -334,11 +341,12 @@ class _AddPaymentScreenState extends State<AddPaymentScreen> {
                 OutlinedButton.icon(
                   onPressed: _saving ? null : () => _save(addAnother: true),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: color,
-                    side: BorderSide(color: color, width: 1.5),
-                    minimumSize: const Size.fromHeight(52),
-                    textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    foregroundColor: AppColors.navy,
+                    backgroundColor: Colors.white,
+                    side: const BorderSide(color: AppColors.navy, width: 1.6),
+                    minimumSize: const Size.fromHeight(54),
+                    textStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 16, fontWeight: FontWeight.w700),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
                   ),
                   icon: const Icon(Icons.add),
                   label: const Text('حفظ وإضافة دفعة أخرى'),
@@ -351,14 +359,54 @@ class _AddPaymentScreenState extends State<AddPaymentScreen> {
     );
   }
 
+  Widget _buildCategoryBanner(PaymentCategory cat) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+          colors: <Color>[AppColors.navyLight, AppColors.navyDark],
+        ),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        children: <Widget>[
+          Container(
+            width: 50,
+            height: 50,
+            decoration: BoxDecoration(color: cat.color, borderRadius: BorderRadius.circular(15)),
+            child: Icon(cat.icon, color: Colors.white, size: 28),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  cat.title,
+                  style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w700),
+                ),
+                Text(
+                  _isEditing ? 'عدّل البيانات ثم اضغط حفظ' : 'املأ الاسم والمبلغ ثم اضغط حفظ',
+                  style: const TextStyle(color: AppColors.orange, fontSize: 13.5, fontWeight: FontWeight.w600),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildDateCard(Color color, PaymentCategory cat) {
     final bool auto = _customDate == null;
     final DateTime shown = _customDate ?? _openedAt;
     return Material(
-      color: Colors.white,
+      color: AppColors.orangeSoft,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: AppColors.line),
+        side: BorderSide(color: AppColors.orange.withAlpha(150)),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
@@ -367,7 +415,7 @@ class _AddPaymentScreenState extends State<AddPaymentScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(
             children: <Widget>[
-              Icon(Icons.calendar_month, color: color, size: 28),
+              const Icon(Icons.calendar_month, color: AppColors.orangeDark, size: 30),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -394,7 +442,7 @@ class _AddPaymentScreenState extends State<AddPaymentScreen> {
                   onPressed: () => setState(() => _customDate = null),
                   icon: const Icon(Icons.restart_alt, color: AppColors.muted),
                 ),
-              Icon(Icons.edit_outlined, color: color),
+              const Icon(Icons.edit_calendar_outlined, color: AppColors.navy),
             ],
           ),
         ),

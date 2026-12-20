@@ -29,15 +29,26 @@ class PaymentTile extends StatelessWidget {
       child: Material(
         color: Colors.white,
         clipBehavior: Clip.antiAlias,
+        elevation: 1.5,
+        shadowColor: const Color(0x331B3556),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: AppColors.line),
+          borderRadius: BorderRadius.circular(18),
         ),
         child: IntrinsicHeight(
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            Container(width: 6, color: cat.color),
+            Container(
+              width: 52,
+              color: cat.color.withAlpha(24),
+              alignment: Alignment.center,
+              child: Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(color: cat.color, borderRadius: BorderRadius.circular(12)),
+                child: Icon(cat.icon, color: Colors.white, size: 21),
+              ),
+            ),
             Expanded(
               child: InkWell(
                 onTap: onEdit,
@@ -79,10 +90,10 @@ class PaymentTile extends StatelessWidget {
                           const SizedBox(width: 8),
                           Text(
                             formatMoney(payment.amount, payment.currency),
-                            style: TextStyle(
-                              fontSize: 17,
+                            style: const TextStyle(
+                              fontSize: 17.5,
                               fontWeight: FontWeight.w700,
-                              color: cat.color,
+                              color: AppColors.navy,
                             ),
                           ),
                         ],
@@ -119,7 +130,8 @@ class PaymentTile extends StatelessWidget {
             ),
             if (onEdit != null || onDelete != null)
               PopupMenuButton<String>(
-                icon: const Icon(Icons.more_vert, color: AppColors.muted),
+                tooltip: 'خيارات',
+                icon: const Icon(Icons.more_vert, color: AppColors.navy),
                 onSelected: (String v) {
                   if (v == 'edit') {
                     onEdit?.call();
@@ -128,8 +140,26 @@ class PaymentTile extends StatelessWidget {
                   }
                 },
                 itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
-                  const PopupMenuItem<String>(value: 'edit', child: Text('تعديل')),
-                  const PopupMenuItem<String>(value: 'delete', child: Text('حذف')),
+                  const PopupMenuItem<String>(
+                    value: 'edit',
+                    child: Row(
+                      children: <Widget>[
+                        Icon(Icons.edit_outlined, color: AppColors.navy),
+                        SizedBox(width: 10),
+                        Text('تعديل'),
+                      ],
+                    ),
+                  ),
+                  const PopupMenuItem<String>(
+                    value: 'delete',
+                    child: Row(
+                      children: <Widget>[
+                        Icon(Icons.delete_outline, color: AppColors.danger),
+                        SizedBox(width: 10),
+                        Text('حذف', style: TextStyle(color: AppColors.danger)),
+                      ],
+                    ),
+                  ),
                 ],
               ),
           ],

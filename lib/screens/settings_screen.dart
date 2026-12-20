@@ -211,6 +211,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ],
                 selected: <int>{_tab},
                 showSelectedIcon: false,
+                style: SegmentedButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: AppColors.navy,
+                  selectedBackgroundColor: AppColors.navy,
+                  selectedForegroundColor: AppColors.orange,
+                  side: const BorderSide(color: AppColors.navy, width: 1.4),
+                  minimumSize: const Size.fromHeight(50),
+                  textStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 16, fontWeight: FontWeight.w700),
+                ),
                 onSelectionChanged: (Set<int> s) => setState(() => _tab = s.first),
               ),
             ),
@@ -278,11 +287,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
         child: ListTile(
         onTap: () => _openPerson(n),
         leading: CircleAvatar(
-          backgroundColor: AppColors.navy.withAlpha(24),
+          backgroundColor: AppColors.navy,
           child: Text(
             initial,
             style: const TextStyle(
-              color: AppColors.navy,
+              color: AppColors.orange,
               fontWeight: FontWeight.w700,
               fontSize: 17,
             ),

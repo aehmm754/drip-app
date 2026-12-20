@@ -25,7 +25,7 @@ class PaymentCategory {
     title: 'يومية / أجر العمال',
     shortTitle: 'يومية',
     icon: Icons.engineering,
-    color: Color(0xFF1E9E8A),
+    color: Color(0xFF13A386),
     detailsHint: 'مثال: 5 أيام، أو ملاحظة للعمال',
     dateLabel: 'تاريخ الدفع',
   );
@@ -35,7 +35,7 @@ class PaymentCategory {
     title: 'شمينتو',
     shortTitle: 'شمينتو',
     icon: Icons.inventory_2,
-    color: Color(0xFF4A6FA5),
+    color: Color(0xFF3F7BD8),
     detailsHint: 'مثال: 100 كيس',
     dateLabel: 'تاريخ التسليم',
   );
@@ -45,7 +45,7 @@ class PaymentCategory {
     title: 'بحص',
     shortTitle: 'بحص',
     icon: Icons.terrain,
-    color: Color(0xFFB8812D),
+    color: Color(0xFFA46A34),
     detailsHint: 'مثال: نقلة، أو 3 أمتار',
     dateLabel: 'تاريخ التسليم',
   );
@@ -55,7 +55,7 @@ class PaymentCategory {
     title: 'مازوت',
     shortTitle: 'مازوت',
     icon: Icons.local_gas_station,
-    color: Color(0xFFD2483F),
+    color: Color(0xFFE04A3A),
     detailsHint: 'مثال: 200 ليتر',
     dateLabel: 'تاريخ التسليم',
   );

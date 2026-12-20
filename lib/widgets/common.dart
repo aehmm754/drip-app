@@ -2,23 +2,42 @@ import 'package:flutter/material.dart';
 
 import '../theme.dart';
 
-/// شريط علوي موحّد.
-AppBar brandAppBar(String title, {Color? color, List<Widget>? actions}) {
+/// شريط علوي موحّد: كحلي مع خط برتقالي سفلي (ألوان الأيقونة).
+AppBar brandAppBar(String title, {Color? color, List<Widget>? actions, String? subtitle}) {
   return AppBar(
-    title: Text(
-      title,
-      style: const TextStyle(
-        color: Colors.white,
-        fontWeight: FontWeight.w700,
-        fontSize: 19,
-      ),
+    title: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Text(
+          title,
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.w700,
+            fontSize: 20,
+          ),
+        ),
+        if (subtitle != null)
+          Text(
+            subtitle,
+            style: const TextStyle(color: AppColors.orange, fontSize: 13, fontWeight: FontWeight.w600),
+          ),
+      ],
     ),
     centerTitle: true,
+    toolbarHeight: subtitle == null ? 60 : 68,
     backgroundColor: color ?? AppColors.navy,
     foregroundColor: Colors.white,
     elevation: 0,
     scrolledUnderElevation: 0,
     actions: actions,
+    bottom: const PreferredSize(
+      preferredSize: Size.fromHeight(4),
+      child: SizedBox(
+        height: 4,
+        width: double.infinity,
+        child: ColoredBox(color: AppColors.orange),
+      ),
+    ),
   );
 }
 
@@ -29,7 +48,7 @@ InputDecoration fieldDecoration({
   IconData? icon,
   Color? color,
 }) {
-  final Color accent = color ?? AppColors.navy;
+  final Color accent = color ?? AppColors.orange;
   OutlineInputBorder border(Color c, [double width = 1]) {
     return OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
@@ -40,16 +59,17 @@ InputDecoration fieldDecoration({
   return InputDecoration(
     labelText: label,
     hintText: hint,
-    prefixIcon: icon == null ? null : Icon(icon, color: accent),
+    prefixIcon: icon == null ? null : Icon(icon, color: color ?? AppColors.navy),
     filled: true,
     fillColor: Colors.white,
     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
     border: border(AppColors.line),
     enabledBorder: border(AppColors.line),
-    focusedBorder: border(accent, 2),
+    focusedBorder: border(accent, 2.2),
     errorBorder: border(AppColors.danger),
     focusedErrorBorder: border(AppColors.danger, 2),
-    labelStyle: const TextStyle(fontSize: 15),
+    labelStyle: const TextStyle(fontSize: 15, color: AppColors.muted),
+    floatingLabelStyle: const TextStyle(fontSize: 15, color: AppColors.navy, fontWeight: FontWeight.w700),
   );
 }
 
@@ -90,8 +110,10 @@ class AppCard extends StatelessWidget {
       padding: padding,
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.line),
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: const <BoxShadow>[
+          BoxShadow(color: Color(0x141B3556), blurRadius: 16, offset: Offset(0, 6)),
+        ],
       ),
       child: child,
     );
@@ -110,13 +132,22 @@ class SectionTitle extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(4, 8, 4, 10),
       child: Row(
         children: <Widget>[
+          Container(
+            width: 5,
+            height: 22,
+            decoration: BoxDecoration(
+              color: AppColors.orange,
+              borderRadius: BorderRadius.circular(3),
+            ),
+          ),
+          const SizedBox(width: 10),
           Expanded(
             child: Text(
               text,
               style: const TextStyle(
-                fontSize: 18,
+                fontSize: 19,
                 fontWeight: FontWeight.w700,
-                color: AppColors.text,
+                color: AppColors.navy,
               ),
             ),
           ),

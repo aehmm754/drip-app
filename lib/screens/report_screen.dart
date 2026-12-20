@@ -312,6 +312,8 @@ class _ReportScreenState extends State<ReportScreen> {
                         _buildPeriodBar(),
                         const SizedBox(height: 12),
                         _buildSummary(c),
+                        const SizedBox(height: 12),
+                        _buildExportButtons(),
                         const SizedBox(height: 14),
                         _buildFilters(),
                         const SizedBox(height: 8),
@@ -426,11 +428,11 @@ class _ReportScreenState extends State<ReportScreen> {
           child: Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: cat.color.withAlpha(selected ? 50 : 22),
+              color: selected ? Colors.white.withAlpha(40) : Colors.white.withAlpha(16),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                color: selected ? cat.color : Colors.transparent,
-                width: 1.5,
+                color: selected ? AppColors.orange : Colors.white.withAlpha(30),
+                width: selected ? 2 : 1,
               ),
             ),
             child: Column(
@@ -438,17 +440,21 @@ class _ReportScreenState extends State<ReportScreen> {
               children: <Widget>[
                 Row(
                   children: <Widget>[
-                    Icon(cat.icon, size: 18, color: cat.color),
-                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.all(5),
+                      decoration: BoxDecoration(color: cat.color, borderRadius: BorderRadius.circular(8)),
+                      child: Icon(cat.icon, size: 16, color: Colors.white),
+                    ),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         cat.shortTitle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 14.5,
+                        style: const TextStyle(
+                          fontSize: 15,
                           fontWeight: FontWeight.w700,
-                          color: cat.color,
+                          color: Colors.white,
                         ),
                       ),
                     ),
@@ -460,7 +466,7 @@ class _ReportScreenState extends State<ReportScreen> {
                   style: const TextStyle(
                     fontSize: 15.5,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.text,
+                    color: AppColors.orange,
                   ),
                 ),
               ],
@@ -470,10 +476,34 @@ class _ReportScreenState extends State<ReportScreen> {
       );
     }
 
-    return AppCard(
+    return Container(
       padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+          colors: <Color>[AppColors.navyLight, AppColors.navyDark],
+        ),
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: const <BoxShadow>[
+          BoxShadow(color: Color(0x331B3556), blurRadius: 16, offset: Offset(0, 6)),
+        ],
+      ),
       child: Column(
         children: <Widget>[
+          const Padding(
+            padding: EdgeInsets.fromLTRB(4, 0, 4, 10),
+            child: Row(
+              children: <Widget>[
+                Icon(Icons.touch_app_outlined, size: 16, color: Colors.white60),
+                SizedBox(width: 6),
+                Text(
+                  'اضغط على قسم لعرض دفعاته فقط',
+                  style: TextStyle(fontSize: 12.5, color: Colors.white60),
+                ),
+              ],
+            ),
+          ),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
@@ -496,7 +526,7 @@ class _ReportScreenState extends State<ReportScreen> {
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
-              color: AppColors.navy,
+              color: AppColors.orange,
               borderRadius: BorderRadius.circular(14),
             ),
             child: Row(
@@ -504,7 +534,7 @@ class _ReportScreenState extends State<ReportScreen> {
                 const Text(
                   'المجموع الكلي',
                   style: TextStyle(
-                    color: Colors.white,
+                    color: AppColors.navyDark,
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
                   ),
@@ -517,8 +547,8 @@ class _ReportScreenState extends State<ReportScreen> {
                       lines: moneyLines(grand, c.currency),
                       alignment: CrossAxisAlignment.end,
                       style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 20,
+                        color: AppColors.navyDark,
+                        fontSize: 21,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -529,6 +559,49 @@ class _ReportScreenState extends State<ReportScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildExportButtons() {
+    return Row(
+      children: <Widget>[
+        Expanded(
+          child: FilledButton.icon(
+            onPressed: _exporting ? null : _exportPdf,
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.navy,
+              foregroundColor: Colors.white,
+              minimumSize: const Size.fromHeight(52),
+              textStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 16, fontWeight: FontWeight.w700),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            ),
+            icon: _exporting
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white),
+                  )
+                : const Icon(Icons.picture_as_pdf_rounded, color: AppColors.orange),
+            label: Text(_exporting ? 'جارِ التجهيز...' : 'كشف PDF'),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: OutlinedButton.icon(
+            onPressed: _exporting ? null : _exportText,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.navy,
+              backgroundColor: Colors.white,
+              minimumSize: const Size.fromHeight(52),
+              side: const BorderSide(color: AppColors.navy, width: 1.6),
+              textStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 16, fontWeight: FontWeight.w700),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            ),
+            icon: const Icon(Icons.chat_outlined),
+            label: const Text('نص واتساب'),
+          ),
+        ),
+      ],
     );
   }
 
@@ -549,6 +622,8 @@ class _ReportScreenState extends State<ReportScreen> {
         showCheckmark: false,
         selectedColor: color,
         backgroundColor: Colors.white,
+        side: BorderSide(color: selected ? color : AppColors.line),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         onSelected: (bool _) => setState(() => _category = key),
       ),
     );
@@ -628,9 +703,9 @@ class _ReportScreenState extends State<ReportScreen> {
             margin: const EdgeInsets.only(bottom: 12),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
-              color: AppColors.orange.withAlpha(36),
+              color: AppColors.orangeSoft,
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppColors.orange.withAlpha(120)),
+              border: Border.all(color: AppColors.orange, width: 1.4),
             ),
             child: Row(
               children: <Widget>[

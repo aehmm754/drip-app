@@ -47,7 +47,13 @@ jobs:
         continue-on-error: true
 
       - name: Tests (informational)
-        run: flutter test 2>&1 | tee ci_logs/test.log
+        run: flutter test --exclude-tags screenshots 2>&1 | tee ci_logs/test.log
+        continue-on-error: true
+
+      - name: Screenshots + sample PDF (informational)
+        run: |
+          sudo apt-get install -y -q libsqlite3-dev >/dev/null 2>&1 || true
+          flutter test test/screenshots_test.dart 2>&1 | tee ci_logs/screenshots.log
         continue-on-error: true
 
       - name: Build release APK

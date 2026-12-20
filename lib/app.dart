@@ -63,30 +63,111 @@ class _MainShellState extends State<MainShell> {
             const SettingsScreen(),
           ],
         ),
-        bottomNavigationBar: NavigationBar(
-          height: 68,
-          backgroundColor: Colors.white,
-          surfaceTintColor: Colors.transparent,
-          indicatorColor: AppColors.navy.withAlpha(30),
-          selectedIndex: _index,
-          onDestinationSelected: (int i) => setState(() => _index = i),
-          destinations: const <NavigationDestination>[
-            NavigationDestination(
-              icon: Icon(Icons.home_outlined),
-              selectedIcon: Icon(Icons.home, color: AppColors.navy),
-              label: 'الرئيسية',
+        bottomNavigationBar: _BottomBar(
+          index: _index,
+          onSelect: (int i) => setState(() => _index = i),
+        ),
+      ),
+    );
+  }
+}
+
+/// شريط تنقل سفلي كحلي مع تبويب نشط برتقالي.
+class _BottomBar extends StatelessWidget {
+  const _BottomBar({required this.index, required this.onSelect});
+
+  final int index;
+  final ValueChanged<int> onSelect;
+
+  static const List<(IconData, IconData, String)> _items = <(IconData, IconData, String)>[
+    (Icons.home_outlined, Icons.home_rounded, 'الرئيسية'),
+    (Icons.receipt_long_outlined, Icons.receipt_long, 'الجرد'),
+    (Icons.people_alt_outlined, Icons.people_alt, 'الأسماء والإعدادات'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final double bottom = MediaQuery.of(context).padding.bottom;
+    return Container(
+      padding: EdgeInsets.fromLTRB(10, 8, 10, 8 + bottom),
+      decoration: const BoxDecoration(
+        color: AppColors.navyDark,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        boxShadow: <BoxShadow>[
+          BoxShadow(color: Color(0x401B3556), blurRadius: 18, offset: Offset(0, -4)),
+        ],
+      ),
+      child: Row(
+        children: <Widget>[
+          for (int i = 0; i < _items.length; i++)
+            Expanded(
+              child: _BarItem(
+                icon: index == i ? _items[i].$2 : _items[i].$1,
+                label: _items[i].$3,
+                selected: index == i,
+                onTap: () => onSelect(i),
+              ),
             ),
-            NavigationDestination(
-              icon: Icon(Icons.receipt_long_outlined),
-              selectedIcon: Icon(Icons.receipt_long, color: AppColors.navy),
-              label: 'الجرد',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.people_alt_outlined),
-              selectedIcon: Icon(Icons.people_alt, color: AppColors.navy),
-              label: 'الأسماء والإعدادات',
-            ),
-          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _BarItem extends StatelessWidget {
+  const _BarItem({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOut,
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
+                decoration: BoxDecoration(
+                  color: selected ? AppColors.orange : Colors.transparent,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Icon(
+                  icon,
+                  size: 26,
+                  color: selected ? AppColors.navyDark : Colors.white70,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  color: selected ? AppColors.orange : Colors.white70,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
