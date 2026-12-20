@@ -6,11 +6,14 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:pdf/pdf.dart' show PdfColor, PdfPageFormat;
 import 'package:pdf/widgets.dart' as pw;
 
+import '../models/block.dart';
 import '../models/category.dart';
 import '../models/payment.dart';
+import '../models/sale.dart';
 import '../theme.dart';
 import 'format.dart';
 import 'report_export.dart';
+import 'sales_summary.dart';
 
 // الصفحات تُرسم بمحرك نصوص Flutter نفسه (لضمان اتصال الحروف العربية بشكل صحيح)،
 // بدقة عالية، ثم تُضمَّن داخل ملف PDF بمقاس A4.
@@ -76,7 +79,16 @@ class _PersonRow {
 }
 
 class _Pages {
-  _Pages({required this.logo, required this.periodLabel, required this.issuedAt});
+  _Pages({
+    required this.logo,
+    required this.periodLabel,
+    required this.issuedAt,
+    this.docTitle = 'كشف جرد المصاريف والدفعات',
+    this.shortTitle = 'كشف جرد',
+  });
+
+  final String docTitle;
+  final String shortTitle;
 
   final ui.Image? logo;
   final String periodLabel;
@@ -137,7 +149,7 @@ class _Pages {
     const double textW = textRight - _margin;
     _tp('مكبس الصحن', textW, size: 64, weight: FontWeight.w700, color: Colors.white)
         .paint(canvas, const ui.Offset(_margin, 44));
-    _tp('كشف جرد المصاريف والدفعات', textW, size: 30, weight: FontWeight.w600, color: AppColors.orange)
+    _tp(docTitle, textW, size: 30, weight: FontWeight.w600, color: AppColors.orange)
         .paint(canvas, const ui.Offset(_margin, 136));
     _tp(
       'تاريخ الإصدار: ${formatDateTime(issuedAt)}',
@@ -155,14 +167,14 @@ class _Pages {
     _drawLogo(_pageW - _margin - 60, 18, 60);
     _tp('مكبس الصحن', 400, size: 30, weight: FontWeight.w700, color: Colors.white)
         .paint(canvas, const ui.Offset(_pageW - _margin - 60 - 24 - 400, 26));
-    _tp('كشف جرد - $periodLabel', 560, size: 22, color: const Color(0xCCFFFFFF), align: TextAlign.left)
+    _tp('$shortTitle - $periodLabel', 560, size: 22, color: const Color(0xCCFFFFFF), align: TextAlign.left)
         .paint(canvas, const ui.Offset(_margin, 34));
     y = h + 6 + 30;
   }
 
   void _footer() {
     canvas.drawRect(ui.Rect.fromLTWH(_margin, _pageH - 70, _contentW, 2), _fill(_grid));
-    _tp('مكبس الصحن  •  كشف جرد $periodLabel', _contentW - 200, size: 19, color: AppColors.muted)
+    _tp('مكبس الصحن  •  $shortTitle - $periodLabel', _contentW - 200, size: 19, color: AppColors.muted)
         .paint(canvas, ui.Offset(_margin + 200, _pageH - 58));
   }
 
@@ -415,13 +427,12 @@ class _Pages {
 
   // ----------------------------------------------------------- التوقيع
 
-  Future<void> signatures() async {
+  Future<void> signatures({List<String> titles = const <String>['توقيع المستلم / المحاسب', 'توقيع صاحب المكبس']}) async {
     const double boxH = 140;
     await ensure(boxH + 70);
     y += 10;
     const double gap = 40;
     const double boxW = (_contentW - gap) / 2;
-    final List<String> titles = <String>['توقيع المستلم / المحاسب', 'توقيع صاحب المكبس'];
     for (int j = 0; j < 2; j++) {
       final double x = _pageW - _margin - boxW - j * (boxW + gap);
       final ui.RRect r = ui.RRect.fromRectAndRadius(ui.Rect.fromLTWH(x, y, boxW, boxH), const ui.Radius.circular(16));
@@ -571,8 +582,12 @@ Future<Uint8List> buildReportPdf(ReportSnapshot s) async {
   await pages.finish();
   logo?.dispose();
 
-  // ---- تجميع الصفحات في PDF مع ترقيم الصفحات
-  final pw.Document doc = pw.Document(title: 'كشف جرد مكبس الصحن', creator: 'مكبس الصحن');
+  return _assemble(pages, 'كشف جرد مكبس الصحن');
+}
+
+/// يجمع صفحات الصور في ملف PDF مع ترقيم الصفحات.
+Future<Uint8List> _assemble(_Pages pages, String title) async {
+  final pw.Document doc = pw.Document(title: title, creator: 'Makbas Alsahn');
   final int total = pages.done.length;
   for (int i = 0; i < total; i++) {
     final pw.MemoryImage image = pw.MemoryImage(pages.done[i]);
@@ -603,4 +618,361 @@ Future<Uint8List> buildReportPdf(ReportSnapshot s) async {
     );
   }
   return doc.save();
+}
+
+// =====================================================================
+//                              المبيعات
+// =====================================================================
+
+extension _SalesDrawing on _Pages {
+  /// بطاقة مفتاح/قيمة كحلية (للمجاميع).
+  Future<void> keyValueBox(List<(String, String, Color)> rows) async {
+    const double lineH = 50;
+    final double h = 28.0 + rows.length * lineH;
+    await ensure(h + 14);
+    canvas.drawRRect(
+      ui.RRect.fromRectAndRadius(ui.Rect.fromLTWH(_margin, y, _contentW, h), const ui.Radius.circular(18)),
+      _fill(AppColors.navy),
+    );
+    canvas.drawRRect(
+      ui.RRect.fromRectAndRadius(
+        ui.Rect.fromLTWH(_pageW - _margin - 14, y + 16, 8, h - 32),
+        const ui.Radius.circular(4),
+      ),
+      _fill(AppColors.orange),
+    );
+    double ly = y + 14;
+    for (int i = 0; i < rows.length; i++) {
+      final (String label, String value, Color color) = rows[i];
+      final bool last = i == rows.length - 1;
+      _tp(label, _contentW / 2 - 40, size: last ? 30 : 25, weight: last ? FontWeight.w700 : FontWeight.w600,
+              color: last ? Colors.white : const Color(0xDDFFFFFF), maxLines: 1)
+          .paint(canvas, ui.Offset(_margin + _contentW / 2, ly + (last ? 2 : 6)));
+      _tp(value, _contentW / 2 - 30, size: last ? 32 : 27, weight: FontWeight.w700, color: color,
+              align: TextAlign.left, maxLines: 1)
+          .paint(canvas, ui.Offset(_margin + 30, ly + (last ? 0 : 4)));
+      ly += lineH;
+      if (i < rows.length - 1) {
+        canvas.drawRect(ui.Rect.fromLTWH(_margin + 30, ly - 4, _contentW - 70, 1), _fill(const Color(0x33FFFFFF)));
+      }
+    }
+    y += h + 20;
+  }
+
+  /// ثلاث بطاقات لأنواع البلوك.
+  Future<void> productCards(SalesSummary sum, String fallback) async {
+    const double gap = 16;
+    const double w = (_contentW - gap * 2) / 3;
+    const double h = 190;
+    await ensure(h + 20);
+    for (int i = 0; i < BlockProduct.all.length; i++) {
+      final BlockProduct p = BlockProduct.all[i];
+      final double x = _pageW - _margin - w - i * (w + gap);
+      final ui.RRect r = ui.RRect.fromRectAndRadius(ui.Rect.fromLTWH(x, y, w, h), const ui.Radius.circular(16));
+      canvas.drawRRect(r, _fill(p.color.withAlpha(22)));
+      canvas.drawRRect(
+        r,
+        ui.Paint()
+          ..color = p.color.withAlpha(120)
+          ..style = ui.PaintingStyle.stroke
+          ..strokeWidth = 2,
+      );
+      canvas.drawRect(ui.Rect.fromLTWH(x + 16, y, w - 32, 6), _fill(p.color));
+      _tp(p.title, w - 32, size: 27, weight: FontWeight.w700, color: p.color, maxLines: 1)
+          .paint(canvas, ui.Offset(x + 16, y + 16));
+      _tp(formatPieces(sum.pieces[p.key] ?? 0), w - 32, size: 30, weight: FontWeight.w700, maxLines: 1)
+          .paint(canvas, ui.Offset(x + 16, y + 56));
+      _tp('القبض: ${joinMoney(sum.collectedBy[p.key] ?? <String, double>{}, fallback)}', w - 32,
+              size: 20, color: AppColors.text, maxLines: 2)
+          .paint(canvas, ui.Offset(x + 16, y + 102));
+      _tp('الربح: ${joinMoney(sum.profitBy[p.key] ?? <String, double>{}, fallback)}', w - 32,
+              size: 20, weight: FontWeight.w700, color: const Color(0xFF0E8A63), maxLines: 2)
+          .paint(canvas, ui.Offset(x + 16, y + 140));
+    }
+    y += h + 22;
+  }
+}
+
+// جدول المبيعات: # | الزبون والتاريخ | العدد | السعر / التكلفة | النقل | القبض | الربح
+const List<double> _saleCols = <double>[50, 236, 120, 176, 156, 196, 194];
+const List<String> _saleTitles = <String>['#', 'الزبون / التاريخ', 'العدد', 'سعر / تكلفة القطعة', 'النقل', 'القبض', 'الربح'];
+
+// جدول الزبائن: # | الزبون | عدد البيعات | القطع | القبض | الربح
+const List<double> _custCols = <double>[50, 300, 140, 170, 234, 234];
+const List<String> _custTitles = <String>['#', 'الزبون', 'عدد البيعات', 'القطع', 'مجموع القبض', 'مجموع الربح'];
+
+// جدول الإنتاج: النوع | الإنتاج | المبيع | الفرق
+const List<double> _prodCols = <double>[330, 266, 266, 266];
+const List<String> _prodTitles = <String>['النوع', 'الإنتاج خلال الفترة', 'المبيع خلال الفترة', 'الفرق'];
+
+List<TextPainter> _saleCells(int i, Sale s) {
+  final double w0 = _saleCols[0] - _cellPad * 2;
+  String transport = '-';
+  if (s.transportTotal > 0) {
+    transport = '${formatMoney(s.transportTotal, s.currency)}\n${s.trips} نقلة - ${s.transportOnCustomer ? 'على الزبون' : 'على المكبس'}';
+  }
+  final bool loss = s.profit < 0;
+  return <TextPainter>[
+    _tp('$i', w0, size: 19, color: AppColors.muted, align: TextAlign.center),
+    _tp('${s.customer}\n${formatDate(s.soldAt)}  ${formatTime(s.soldAt)}', _saleCols[1] - _cellPad * 2, size: 20, weight: FontWeight.w700),
+    _tp(formatNumber(s.pieces.toDouble()), _saleCols[2] - _cellPad * 2, size: 21, weight: FontWeight.w700, align: TextAlign.center),
+    _tp('${formatMoney(s.unitPrice, s.currency)}\n${formatMoney(s.unitCost, s.currency)}', _saleCols[3] - _cellPad * 2,
+        size: 19, align: TextAlign.center),
+    _tp(transport, _saleCols[4] - _cellPad * 2, size: 17, align: TextAlign.center),
+    _tp(formatMoney(s.collected, s.currency), _saleCols[5] - _cellPad * 2,
+        size: 21, weight: FontWeight.w700, align: TextAlign.center, color: AppColors.navy),
+    _tp(formatMoney(s.profit, s.currency), _saleCols[6] - _cellPad * 2,
+        size: 21, weight: FontWeight.w700, align: TextAlign.center,
+        color: loss ? AppColors.danger : const Color(0xFF0E8A63)),
+  ];
+}
+
+/// كشف PDF لجرد المبيعات (كل البيعات المعروضة).
+Future<Uint8List> buildSalesReportPdf({
+  required String periodLabel,
+  required SalesSummary summary,
+  required Map<String, int> production,
+  required String fallbackCurrency,
+}) async {
+  final ui.Image? logo = await _loadLogo();
+  final _Pages pages = _Pages(
+    logo: logo,
+    periodLabel: periodLabel,
+    issuedAt: DateTime.now(),
+    docTitle: 'جرد المبيعات والأرباح',
+    shortTitle: 'جرد المبيعات',
+  );
+  pages.begin(firstPage: true);
+  final String fb = fallbackCurrency;
+
+  await pages.heading('ملخص المبيعات', trailing: periodLabel);
+  pages.infoLine('عدد البيعات:', '${summary.sales.length}   •   مجموع القطع: ${formatPieces(summary.totalPieces)}');
+  pages.y += 10;
+  await pages.productCards(summary, fb);
+
+  final List<(String, String, Color)> kv = <(String, String, Color)>[
+    ('مجموع القبض', joinMoney(summary.collected, fb), AppColors.orange),
+    ('تكلفة البلوك المباع', joinMoney(summary.cost, fb), Colors.white),
+    if (summary.transportOnPlant.isNotEmpty) ('أجرة نقل على المكبس', joinMoney(summary.transportOnPlant, fb), Colors.white),
+    if (summary.transportOnCustomer.isNotEmpty)
+      ('أجرة نقل على الزبائن (ضمن القبض)', joinMoney(summary.transportOnCustomer, fb), Colors.white),
+    ('صافي الربح', joinMoney(summary.profit, fb), const Color(0xFF5BE3B0)),
+  ];
+  await pages.keyValueBox(kv);
+
+  // الإنتاج والمبيع
+  if (production.isNotEmpty) {
+    await pages.heading('الإنتاج والمبيع خلال الفترة');
+    pages.tableHeader(_prodCols, _prodTitles, AppColors.navy);
+    int i = 0;
+    for (final BlockProduct p in BlockProduct.all) {
+      i++;
+      final int made = production[p.key] ?? 0;
+      final int sold = summary.pieces[p.key] ?? 0;
+      await pages.row(
+        _prodCols,
+        <TextPainter>[
+          _tp(p.title, _prodCols[0] - _cellPad * 2, size: 22, weight: FontWeight.w700, color: p.color),
+          _tp(formatPieces(made), _prodCols[1] - _cellPad * 2, size: 22, align: TextAlign.center),
+          _tp(formatPieces(sold), _prodCols[2] - _cellPad * 2, size: 22, align: TextAlign.center),
+          _tp(formatPieces(made - sold), _prodCols[3] - _cellPad * 2, size: 22, weight: FontWeight.w700,
+              align: TextAlign.center, color: made - sold < 0 ? AppColors.danger : AppColors.navy),
+        ],
+        index: i,
+        onNewPage: () async {
+          pages.tableHeader(_prodCols, _prodTitles, AppColors.navy);
+        },
+      );
+    }
+    pages.y += 36;
+  }
+
+  // جدول لكل نوع
+  for (final BlockProduct p in BlockProduct.all) {
+    final List<Sale> list = summary.sales.where((Sale s) => s.product == p.key).toList()
+      ..sort((Sale a, Sale b) => a.soldAt.compareTo(b.soldAt));
+    if (list.isEmpty) continue;
+    final SalesSummary sub = SalesSummary(list);
+    final List<String> subLines = <String>[
+      'القبض: ${joinMoney(sub.collected, fb)}',
+      'الربح: ${joinMoney(sub.profit, fb)}',
+    ];
+    await pages.heading(p.title, color: p.color, trailing: '${list.length} بيعة  •  ${formatPieces(sub.totalPieces)}');
+    pages.tableHeader(_saleCols, _saleTitles, p.color);
+    int i = 0;
+    for (final Sale s in list) {
+      i++;
+      await pages.row(
+        _saleCols,
+        _saleCells(i, s),
+        index: i,
+        reserveAfter: i == list.length ? 30.0 + subLines.length * 36 : 0,
+        onNewPage: () async {
+          await pages.heading('${p.title} (تابع)', color: p.color);
+          pages.tableHeader(_saleCols, _saleTitles, p.color);
+        },
+      );
+    }
+    pages.totalRow('مجموع ${p.title}', subLines, p.color);
+  }
+
+  // مجموع كل زبون
+  if (summary.sales.isNotEmpty) {
+    final Map<String, List<Sale>> byCustomer = <String, List<Sale>>{};
+    final Map<String, String> display = <String, String>{};
+    for (final Sale s in summary.sales) {
+      final String k = normalizeName(s.customer);
+      display.putIfAbsent(k, () => s.customer);
+      byCustomer.putIfAbsent(k, () => <Sale>[]).add(s);
+    }
+    final List<String> keys = byCustomer.keys.toList()
+      ..sort((String a, String b) => byCustomer[b]!.length.compareTo(byCustomer[a]!.length));
+    final List<String> totalLines = <String>[
+      'القبض: ${joinMoney(summary.collected, fb)}',
+      'الربح: ${joinMoney(summary.profit, fb)}',
+    ];
+    await pages.heading('مجموع كل زبون', trailing: '${keys.length} زبون');
+    pages.tableHeader(_custCols, _custTitles, AppColors.navy);
+    int i = 0;
+    for (final String k in keys) {
+      i++;
+      final SalesSummary cs = SalesSummary(byCustomer[k]!);
+      await pages.row(
+        _custCols,
+        <TextPainter>[
+          _tp('$i', _custCols[0] - _cellPad * 2, size: 19, color: AppColors.muted, align: TextAlign.center),
+          _tp(display[k]!, _custCols[1] - _cellPad * 2, size: 22, weight: FontWeight.w700),
+          _tp('${cs.sales.length}', _custCols[2] - _cellPad * 2, size: 21, align: TextAlign.center),
+          _tp(formatNumber(cs.totalPieces.toDouble()), _custCols[3] - _cellPad * 2, size: 21, align: TextAlign.center),
+          _tp(moneyLines(cs.collected, fb).join('\n'), _custCols[4] - _cellPad * 2,
+              size: 21, weight: FontWeight.w700, align: TextAlign.center, color: AppColors.navy),
+          _tp(moneyLines(cs.profit, fb).join('\n'), _custCols[5] - _cellPad * 2,
+              size: 21, weight: FontWeight.w700, align: TextAlign.center, color: const Color(0xFF0E8A63)),
+        ],
+        index: i,
+        reserveAfter: i == keys.length ? 30.0 + totalLines.length * 36 : 0,
+        onNewPage: () async {
+          await pages.heading('مجموع كل زبون (تابع)');
+          pages.tableHeader(_custCols, _custTitles, AppColors.navy);
+        },
+      );
+    }
+    pages.totalRow('المجموع', totalLines, AppColors.navy);
+  }
+
+  await pages.signatures();
+  await pages.finish();
+  logo?.dispose();
+  return _assemble(pages, 'Makbas Alsahn sales report');
+}
+
+// جدول الفاتورة: # | الصنف | العدد | سعر الوحدة | المجموع
+const List<double> _invCols = <double>[56, 420, 190, 222, 240];
+const List<String> _invTitles = <String>['#', 'البيان', 'العدد', 'السعر', 'المجموع'];
+
+/// PDF لبيعة واحدة: فاتورة للزبون، أو كشف داخلي فيه التكلفة والربح.
+Future<Uint8List> buildSalePdf(Sale s, {required bool internal}) async {
+  final ui.Image? logo = await _loadLogo();
+  final BlockProduct p = BlockProduct.byKey(s.product);
+  final String number = s.id == null ? '' : ' رقم ${s.id}';
+  final _Pages pages = _Pages(
+    logo: logo,
+    periodLabel: formatDate(s.soldAt),
+    issuedAt: DateTime.now(),
+    docTitle: internal ? 'كشف بيعة (داخلي)$number' : 'فاتورة بيع$number',
+    shortTitle: internal ? 'كشف بيعة' : 'فاتورة',
+  );
+  pages.begin(firstPage: true);
+  final String cur = s.currency;
+
+  // معلومات البيعة
+  await pages.heading('معلومات البيعة');
+  const double boxH = 150;
+  final ui.RRect info = ui.RRect.fromRectAndRadius(
+    ui.Rect.fromLTWH(_margin, pages.y, _contentW, boxH),
+    const ui.Radius.circular(16),
+  );
+  pages.canvas.drawRRect(info, _fill(const Color(0xFFF5F7FB)));
+  pages.canvas.drawRRect(
+    info,
+    ui.Paint()
+      ..color = _grid
+      ..style = ui.PaintingStyle.stroke
+      ..strokeWidth = 2,
+  );
+  void kv(String k, String v, double x, double top) {
+    _tp(k, _contentW / 2 - 50, size: 20, color: AppColors.muted).paint(pages.canvas, ui.Offset(x, top));
+    _tp(v, _contentW / 2 - 50, size: 26, weight: FontWeight.w700, maxLines: 1)
+        .paint(pages.canvas, ui.Offset(x, top + 28));
+  }
+
+  const double right = _margin + _contentW / 2 + 10;
+  kv('اسم الزبون', s.customer, right, pages.y + 12);
+  kv('تاريخ البيع / التسليم', formatDateTime(s.soldAt), _margin + 30, pages.y + 12);
+  pages.y += boxH + 30;
+
+  // البنود
+  pages.tableHeader(_invCols, _invTitles, AppColors.navy);
+  final List<List<String>> lines = <List<String>>[
+    <String>[p.title, formatPieces(s.pieces), formatMoney(s.unitPrice, cur), formatMoney(s.saleTotal, cur)],
+  ];
+  if (s.transportTotal > 0 && (s.transportOnCustomer || internal)) {
+    final String cap = s.truckCapacity > 0 ? ' (حمولة ${formatNumber(s.truckCapacity.toDouble())} قطعة)' : '';
+    lines.add(<String>[
+      'أجرة نقل$cap${internal ? (s.transportOnCustomer ? ' - على الزبون' : ' - على المكبس') : ''}',
+      '${s.trips} نقلة',
+      formatMoney(s.tripFee, cur),
+      formatMoney(s.transportTotal, cur),
+    ]);
+  }
+  int i = 0;
+  for (final List<String> l in lines) {
+    i++;
+    await pages.row(
+      _invCols,
+      <TextPainter>[
+        _tp('$i', _invCols[0] - _cellPad * 2, size: 20, color: AppColors.muted, align: TextAlign.center),
+        _tp(l[0], _invCols[1] - _cellPad * 2, size: 23, weight: FontWeight.w700),
+        _tp(l[1], _invCols[2] - _cellPad * 2, size: 22, align: TextAlign.center),
+        _tp(l[2], _invCols[3] - _cellPad * 2, size: 22, align: TextAlign.center),
+        _tp(l[3], _invCols[4] - _cellPad * 2, size: 23, weight: FontWeight.w700, align: TextAlign.center,
+            color: AppColors.navy),
+      ],
+      index: i,
+      onNewPage: () async {
+          pages.tableHeader(_invCols, _invTitles, AppColors.navy);
+        },
+    );
+  }
+  pages.y += 30;
+
+  final List<(String, String, Color)> totals = <(String, String, Color)>[
+    if (!s.transportOnCustomer && s.transportTotal > 0 && !internal)
+      ('النقل', 'على حساب المكبس', Colors.white),
+    ('المبلغ المطلوب / المقبوض', formatMoney(s.collected, cur), AppColors.orange),
+  ];
+  await pages.keyValueBox(totals);
+
+  final String notes = (s.notes ?? '').trim();
+  if (notes.isNotEmpty) {
+    await pages.ensure(80);
+    pages.infoLine('ملاحظات:', notes);
+    pages.y += 20;
+  }
+
+  if (internal) {
+    await pages.heading('حساب الربح (داخلي)', color: const Color(0xFF0E8A63));
+    await pages.keyValueBox(<(String, String, Color)>[
+      ('قيمة البلوك (${formatNumber(s.pieces.toDouble())} × ${formatNumber(s.unitPrice)})', formatMoney(s.saleTotal, cur), Colors.white),
+      ('التكلفة (${formatNumber(s.pieces.toDouble())} × ${formatNumber(s.unitCost)})', formatMoney(s.costTotal, cur), Colors.white),
+      if (s.transportTotal > 0 && !s.transportOnCustomer) ('أجرة النقل على المكبس', formatMoney(s.transportTotal, cur), Colors.white),
+      (s.profit < 0 ? 'خسارة' : 'صافي الربح', formatMoney(s.profit, cur),
+          s.profit < 0 ? const Color(0xFFFF8A80) : const Color(0xFF5BE3B0)),
+    ]);
+  }
+
+  await pages.signatures(titles: const <String>['توقيع البائع', 'توقيع المستلم (الزبون)']);
+  await pages.finish();
+  logo?.dispose();
+  return _assemble(pages, 'Makbas Alsahn sale');
 }

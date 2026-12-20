@@ -2,18 +2,28 @@ import 'package:flutter/material.dart';
 
 import '../models/category.dart';
 import '../models/payment.dart';
+import '../models/sale.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../utils/actions.dart';
 import '../utils/format.dart';
+import '../utils/sale_actions.dart';
+import '../utils/sales_summary.dart';
 import '../widgets/common.dart';
 import '../widgets/payment_tile.dart';
 
 /// الرئيسية: أزرار الأقسام الأربعة + إجمالي الشهر + آخر الدفعات.
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, required this.onOpenReport});
+  const HomeScreen({
+    super.key,
+    required this.onOpenReport,
+    required this.onOpenSales,
+    required this.onOpenProduction,
+  });
 
   final VoidCallback onOpenReport;
+  final VoidCallback onOpenSales;
+  final VoidCallback onOpenProduction;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -26,6 +36,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Map<String, double> _monthTotals = const <String, double>{};
   Map<String, Map<String, double>> _catTotals = const <String, Map<String, double>>{};
   int _monthCount = 0;
+  SalesSummary _sales = SalesSummary(const <Sale>[]);
 
   @override
   void didChangeDependencies() {
@@ -43,6 +54,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final DateTime to = DateTime(now.year, now.month + 1);
     final List<Payment> month = await c.database.paymentsBetween(from, to);
     final List<Payment> recent = await c.database.recentPayments(8);
+    final List<Sale> sales = await c.database.salesBetween(from, to);
     final Map<String, double> totals = <String, double>{};
     final Map<String, Map<String, double>> byCat = <String, Map<String, double>>{};
     for (final Payment p in month) {
@@ -55,6 +67,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _monthTotals = totals;
       _catTotals = byCat;
       _monthCount = month.length;
+      _sales = SalesSummary(sales);
       _loading = false;
     });
   }
@@ -74,7 +87,34 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                const SectionTitle('سجّل دفعة جديدة'),
+                const SectionTitle('المبيعات والإنتاج'),
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: _QuickAction(
+                        icon: Icons.add_shopping_cart_rounded,
+                        title: 'بيعة جديدة',
+                        subtitle: 'بلوك 12 • 15 • هوردي',
+                        primary: true,
+                        onTap: () => openNewSale(context),
+                        onLongPress: widget.onOpenSales,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _QuickAction(
+                        icon: Icons.factory_rounded,
+                        title: 'تسجيل إنتاج',
+                        subtitle: 'يومي أو لأي فترة',
+                        primary: false,
+                        onTap: () => openProductionSheet(context),
+                        onLongPress: widget.onOpenProduction,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                const SectionTitle('سجّل دفعة (مصاريف)'),
                 GridView.count(
                   crossAxisCount: 2,
                   shrinkWrap: true,
@@ -225,7 +265,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 const SizedBox(height: 10),
                 const Text(
-                  'إجمالي مصاريف الشهر',
+                  'مصاريف الشهر',
                   style: TextStyle(color: Colors.white70, fontSize: 14),
                 ),
                 MoneyLines(
@@ -238,6 +278,55 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          InkWell(
+            borderRadius: BorderRadius.circular(18),
+            onTap: widget.onOpenSales,
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+              decoration: BoxDecoration(
+                color: AppColors.orange,
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          'مبيعات الشهر (${_sales.sales.length} بيعة)',
+                          style: const TextStyle(color: AppColors.navyDark, fontSize: 13, fontWeight: FontWeight.w600),
+                        ),
+                        MoneyLines(
+                          lines: moneyLines(_sales.collected, c.currency),
+                          style: const TextStyle(color: AppColors.navyDark, fontSize: 18, fontWeight: FontWeight.w700),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: <Widget>[
+                        const Text(
+                          'صافي الربح',
+                          style: TextStyle(color: AppColors.navyDark, fontSize: 13, fontWeight: FontWeight.w600),
+                        ),
+                        MoneyLines(
+                          lines: moneyLines(_sales.profit, c.currency),
+                          alignment: CrossAxisAlignment.end,
+                          style: const TextStyle(color: AppColors.navyDark, fontSize: 18, fontWeight: FontWeight.w700),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ],
@@ -362,6 +451,71 @@ class _CategoryCard extends StatelessWidget {
                 ),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _QuickAction extends StatelessWidget {
+  const _QuickAction({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.primary,
+    required this.onTap,
+    required this.onLongPress,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool primary;
+  final VoidCallback onTap;
+  final VoidCallback onLongPress;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color bg = primary ? AppColors.orange : AppColors.navy;
+    final Color fg = primary ? AppColors.navyDark : Colors.white;
+    final Color iconBg = primary ? AppColors.navy : AppColors.orange;
+    final Color iconFg = primary ? AppColors.orange : AppColors.navyDark;
+    return Material(
+      color: bg,
+      elevation: 3,
+      shadowColor: bg.withAlpha(120),
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: onTap,
+        onLongPress: onLongPress,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: <Widget>[
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(color: iconBg, borderRadius: BorderRadius.circular(14)),
+                child: Icon(icon, color: iconFg, size: 25),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(title, style: TextStyle(color: fg, fontSize: 16.5, fontWeight: FontWeight.w700)),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: fg.withAlpha(190), fontSize: 11.5),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ),

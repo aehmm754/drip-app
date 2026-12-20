@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'screens/home_screen.dart';
+import 'screens/production_screen.dart';
 import 'screens/report_screen.dart';
+import 'screens/sales_screen.dart';
 import 'screens/settings_screen.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
@@ -58,7 +60,13 @@ class _MainShellState extends State<MainShell> {
         body: IndexedStack(
           index: _index,
           children: <Widget>[
-            HomeScreen(onOpenReport: () => setState(() => _index = 1)),
+            HomeScreen(
+              onOpenReport: () => setState(() => _index = 3),
+              onOpenSales: () => setState(() => _index = 1),
+              onOpenProduction: () => setState(() => _index = 2),
+            ),
+            const SalesScreen(),
+            const ProductionScreen(),
             const ReportScreen(),
             const SettingsScreen(),
           ],
@@ -81,15 +89,17 @@ class _BottomBar extends StatelessWidget {
 
   static const List<(IconData, IconData, String)> _items = <(IconData, IconData, String)>[
     (Icons.home_outlined, Icons.home_rounded, 'الرئيسية'),
-    (Icons.receipt_long_outlined, Icons.receipt_long, 'الجرد'),
-    (Icons.people_alt_outlined, Icons.people_alt, 'الأسماء والإعدادات'),
+    (Icons.point_of_sale_outlined, Icons.point_of_sale, 'المبيعات'),
+    (Icons.factory_outlined, Icons.factory, 'الإنتاج'),
+    (Icons.receipt_long_outlined, Icons.receipt_long, 'المصاريف'),
+    (Icons.settings_outlined, Icons.settings, 'الإعدادات'),
   ];
 
   @override
   Widget build(BuildContext context) {
     final double bottom = MediaQuery.of(context).padding.bottom;
     return Container(
-      padding: EdgeInsets.fromLTRB(10, 8, 10, 8 + bottom),
+      padding: EdgeInsets.fromLTRB(4, 8, 4, 8 + bottom),
       decoration: const BoxDecoration(
         color: AppColors.navyDark,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -144,7 +154,7 @@ class _BarItem extends StatelessWidget {
               AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
                 curve: Curves.easeOut,
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                 decoration: BoxDecoration(
                   color: selected ? AppColors.orange : Colors.transparent,
                   borderRadius: BorderRadius.circular(16),
@@ -161,7 +171,7 @@ class _BarItem extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 12.5,
+                  fontSize: 12,
                   fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                   color: selected ? AppColors.orange : Colors.white70,
                 ),

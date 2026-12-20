@@ -15,7 +15,12 @@ import 'package:makbas_alsahn/app.dart';
 import 'package:makbas_alsahn/data/database.dart';
 import 'package:makbas_alsahn/models/category.dart';
 import 'package:makbas_alsahn/models/payment.dart';
+import 'package:makbas_alsahn/models/production.dart';
+import 'package:makbas_alsahn/models/sale.dart';
 import 'package:makbas_alsahn/screens/add_payment_screen.dart';
+import 'package:makbas_alsahn/screens/production_screen.dart';
+import 'package:makbas_alsahn/screens/sale_form_screen.dart';
+import 'package:makbas_alsahn/screens/sales_screen.dart';
 import 'package:makbas_alsahn/screens/report_screen.dart';
 import 'package:makbas_alsahn/screens/settings_screen.dart';
 import 'package:makbas_alsahn/state/app_state.dart';
@@ -23,6 +28,7 @@ import 'package:makbas_alsahn/theme.dart';
 import 'package:makbas_alsahn/utils/format.dart';
 import 'package:makbas_alsahn/utils/report_export.dart';
 import 'package:makbas_alsahn/utils/report_pdf.dart';
+import 'package:makbas_alsahn/utils/sales_summary.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 const String outDir = 'ci_logs/shots';
@@ -60,6 +66,20 @@ Future<void> _seed(AppDatabase db) async {
   for (final Payment p in list) {
     await db.insertPayment(p);
   }
+  final List<Sale> sales = <Sale>[
+    Sale(product: 'b12', customer: 'أبو محمود - الكسوة', pieces: 1200, unitCost: 2100, unitPrice: 2600, truckCapacity: 600, tripFee: 150000, trips: 2, transportPayer: TransportPayer.customer, currency: AppCurrency.syp, notes: 'تسليم أرض البناء', soldAt: d(5, 10, 30)),
+    Sale(product: 'b15', customer: 'المهندس سامي', pieces: 800, unitCost: 2500, unitPrice: 3100, truckCapacity: 500, tripFee: 150000, trips: 2, transportPayer: TransportPayer.plant, currency: AppCurrency.syp, soldAt: d(7, 12, 0)),
+    Sale(product: 'hourdi', customer: 'أبو محمود - الكسوة', pieces: 400, unitCost: 3000, unitPrice: 3700, currency: AppCurrency.syp, soldAt: d(11, 9, 15)),
+    Sale(product: 'b12', customer: 'مقاولات النور', pieces: 2000, unitCost: 2100, unitPrice: 2550, truckCapacity: 600, tripFee: 140000, trips: 4, transportPayer: TransportPayer.plant, currency: AppCurrency.syp, soldAt: d(14, 16, 45)),
+  ];
+  for (final Sale s in sales) {
+    await db.insertSale(s);
+  }
+  for (int day = 1; day <= 14; day += 3) {
+    await db.insertProduction(ProductionEntry(product: 'b12', quantity: 900, producedAt: d(day, 12, 0)));
+    await db.insertProduction(ProductionEntry(product: 'b15', quantity: 500, producedAt: d(day, 12, 0)));
+  }
+  await db.insertProduction(ProductionEntry(product: 'hourdi', quantity: 1200, notes: 'إنتاج أسبوع', producedAt: d(10, 12, 0)));
 }
 
 Widget _harness(AppController c, Widget home) {
@@ -147,6 +167,54 @@ void main() {
     final GlobalKey key = GlobalKey();
     await tester.pumpWidget(RepaintBoundary(key: key, child: _harness(controller, const SettingsScreen())));
     await _shot(tester, key, '4_names');
+  });
+
+  testWidgets('sales', (WidgetTester tester) async {
+    await prepare(tester);
+    final GlobalKey key = GlobalKey();
+    await tester.pumpWidget(RepaintBoundary(key: key, child: _harness(controller, const SalesScreen())));
+    await _shot(tester, key, '5_sales');
+  });
+
+  testWidgets('sale form', (WidgetTester tester) async {
+    await prepare(tester);
+    final GlobalKey key = GlobalKey();
+    await tester.pumpWidget(RepaintBoundary(key: key, child: _harness(controller, const SaleFormScreen())));
+    await _settle(tester);
+    await tester.enterText(find.byType(TextFormField).at(1), '1500');
+    await _shot(tester, key, '6_sale_form');
+    await tester.drag(find.byType(ListView).first, const Offset(0, -700));
+    await _shot(tester, key, '7_sale_form_bottom');
+  });
+
+  testWidgets('production', (WidgetTester tester) async {
+    await prepare(tester);
+    final GlobalKey key = GlobalKey();
+    await tester.pumpWidget(RepaintBoundary(key: key, child: _harness(controller, const ProductionScreen())));
+    await _shot(tester, key, '8_production');
+  });
+
+  testWidgets('sales pdf', (WidgetTester tester) async {
+    await prepare(tester);
+    await tester.pumpWidget(_harness(controller, const SizedBox()));
+    await tester.runAsync(() async {
+      final DateTime now = DateTime.now();
+      final DateTime from = DateTime(now.year, now.month);
+      final DateTime to = DateTime(now.year, now.month + 1);
+      final List<Sale> sales = await AppDatabase.instance.salesBetween(from, to);
+      final List<ProductionEntry> prod = await AppDatabase.instance.productionBetween(from, to);
+      Directory(outDir).createSync(recursive: true);
+      File('$outDir/sales_report.pdf').writeAsBytesSync(await buildSalesReportPdf(
+        periodLabel: monthTitle(now),
+        summary: SalesSummary(sales),
+        production: productionTotals(prod),
+        fallbackCurrency: AppCurrency.syp,
+      ));
+      final Sale first = sales.last;
+      File('$outDir/sale_invoice.pdf').writeAsBytesSync(await buildSalePdf(first, internal: false));
+      File('$outDir/sale_internal.pdf').writeAsBytesSync(await buildSalePdf(first, internal: true));
+      File('$outDir/sales.txt').writeAsStringSync(buildSalesReportText(monthTitle(now), SalesSummary(sales), AppCurrency.syp));
+    });
   });
 
   testWidgets('pdf', (WidgetTester tester) async {

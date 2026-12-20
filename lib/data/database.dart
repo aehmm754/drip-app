@@ -2,6 +2,8 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
 import '../models/payment.dart';
+import '../models/production.dart';
+import '../models/sale.dart';
 import '../utils/format.dart';
 
 /// اسم محفوظ مع عدد دفعاته.
@@ -34,7 +36,12 @@ class AppDatabase {
     final String path = p.join(dir, 'makbas_alsahn.db');
     return openDatabase(
       path,
-      version: 1,
+      version: 2,
+      onUpgrade: (Database d, int oldVersion, int newVersion) async {
+        if (oldVersion < 2) {
+          await _createV2(d);
+        }
+      },
       onCreate: (Database d, int version) async {
         await d.execute('''
           CREATE TABLE payments (
@@ -62,8 +69,43 @@ class AppDatabase {
             v TEXT
           )
         ''');
+        await _createV2(d);
       },
     );
+  }
+
+  /// جداول الإصدار 2: المبيعات والإنتاج.
+  static Future<void> _createV2(Database d) async {
+    await d.execute('''
+      CREATE TABLE IF NOT EXISTS sales (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        product TEXT NOT NULL,
+        customer TEXT NOT NULL,
+        pieces INTEGER NOT NULL,
+        unit_cost REAL NOT NULL,
+        unit_price REAL NOT NULL,
+        truck_capacity INTEGER NOT NULL DEFAULT 0,
+        trip_fee REAL NOT NULL DEFAULT 0,
+        trips INTEGER NOT NULL DEFAULT 0,
+        transport_payer TEXT NOT NULL DEFAULT 'plant',
+        currency TEXT NOT NULL,
+        notes TEXT,
+        sold_at INTEGER NOT NULL,
+        created_at INTEGER NOT NULL
+      )
+    ''');
+    await d.execute('CREATE INDEX IF NOT EXISTS idx_sales_sold_at ON sales(sold_at)');
+    await d.execute('''
+      CREATE TABLE IF NOT EXISTS production (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        product TEXT NOT NULL,
+        quantity INTEGER NOT NULL,
+        notes TEXT,
+        produced_at INTEGER NOT NULL,
+        created_at INTEGER NOT NULL
+      )
+    ''');
+    await d.execute('CREATE INDEX IF NOT EXISTS idx_production_at ON production(produced_at)');
   }
 
   // ---------------------------------------------------------------- الإعدادات
@@ -109,7 +151,8 @@ class AppDatabase {
     final Database d = await db;
     final List<Map<String, Object?>> rows = await d.rawQuery(
       'SELECT n.id AS id, n.name AS name, '
-      '(SELECT COUNT(*) FROM payments p WHERE p.name = n.name) AS cnt '
+      '((SELECT COUNT(*) FROM payments p WHERE p.name = n.name) + '
+      '(SELECT COUNT(*) FROM sales s WHERE s.customer = n.name)) AS cnt '
       'FROM names n ORDER BY n.norm',
     );
     return rows
@@ -168,6 +211,12 @@ class AppDatabase {
           where: 'name = ?',
           whereArgs: <Object?>[oldName],
         );
+        await txn.update(
+          'sales',
+          <String, Object?>{'customer': targetName},
+          where: 'customer = ?',
+          whereArgs: <Object?>[oldName],
+        );
         await txn.delete('names', where: 'id = ?', whereArgs: <Object?>[id]);
       } else {
         await txn.update(
@@ -180,6 +229,12 @@ class AppDatabase {
           'payments',
           <String, Object?>{'name': newName},
           where: 'name = ?',
+          whereArgs: <Object?>[oldName],
+        );
+        await txn.update(
+          'sales',
+          <String, Object?>{'customer': newName},
+          where: 'customer = ?',
           whereArgs: <Object?>[oldName],
         );
       }
@@ -247,6 +302,126 @@ class AppDatabase {
     return rows.map(Payment.fromMap).toList();
   }
 
+  // ------------------------------------------------------------------ المبيعات
+
+  Future<int> insertSale(Sale sale) async {
+    final Database d = await db;
+    return d.transaction<int>((Transaction txn) async {
+      final String name = await _resolveName(txn, sale.customer);
+      final Map<String, Object?> map = sale.toMap();
+      map.remove('id');
+      map['customer'] = name;
+      map['created_at'] = DateTime.now().millisecondsSinceEpoch;
+      return txn.insert('sales', map);
+    });
+  }
+
+  Future<void> updateSale(Sale sale) async {
+    final int? id = sale.id;
+    if (id == null) return;
+    final Database d = await db;
+    await d.transaction<void>((Transaction txn) async {
+      final String name = await _resolveName(txn, sale.customer);
+      final Map<String, Object?> map = sale.toMap();
+      map.remove('id');
+      map['customer'] = name;
+      await txn.update('sales', map, where: 'id = ?', whereArgs: <Object?>[id]);
+    });
+  }
+
+  Future<void> deleteSale(int id) async {
+    final Database d = await db;
+    await d.delete('sales', where: 'id = ?', whereArgs: <Object?>[id]);
+  }
+
+  /// المبيعات بين تاريخين (الأخير غير شامل)، الأحدث أولاً.
+  Future<List<Sale>> salesBetween(DateTime from, DateTime toExclusive) async {
+    final Database d = await db;
+    final List<Map<String, Object?>> rows = await d.query(
+      'sales',
+      where: 'sold_at >= ? AND sold_at < ?',
+      whereArgs: <Object?>[from.millisecondsSinceEpoch, toExclusive.millisecondsSinceEpoch],
+      orderBy: 'sold_at DESC, id DESC',
+    );
+    return rows.map(Sale.fromMap).toList();
+  }
+
+  /// اقتراحات أسماء الزبائن (عند الحقل الفارغ: آخر الزبائن).
+  Future<List<String>> suggestCustomers(String query, {int limit = 8}) async {
+    final Database d = await db;
+    final String q = normalizeName(query).replaceAll('%', '').replaceAll('_', '');
+    if (q.isEmpty) {
+      final List<Map<String, Object?>> rows = await d.rawQuery(
+        'SELECT customer FROM sales GROUP BY customer ORDER BY MAX(sold_at) DESC LIMIT ?',
+        <Object?>[limit],
+      );
+      return rows.map((Map<String, Object?> r) => r['customer'] as String).toList();
+    }
+    final List<Map<String, Object?>> rows = await d.rawQuery(
+      'SELECT n.name AS name, '
+      '(SELECT COUNT(*) FROM sales s WHERE s.customer = n.name) AS c '
+      'FROM names n WHERE n.norm LIKE ? '
+      'ORDER BY (CASE WHEN n.norm LIKE ? THEN 0 ELSE 1 END), c DESC, n.name LIMIT ?',
+      <Object?>['%$q%', '$q%', limit],
+    );
+    return rows.map((Map<String, Object?> r) => r['name'] as String).toList();
+  }
+
+  /// مجموع القطع المباعة لكل نوع (لكل الفترات) - لحساب المخزون.
+  Future<Map<String, int>> soldPiecesAll() async {
+    final Database d = await db;
+    final List<Map<String, Object?>> rows =
+        await d.rawQuery('SELECT product, SUM(pieces) AS q FROM sales GROUP BY product');
+    return <String, int>{
+      for (final Map<String, Object?> r in rows) r['product'] as String: ((r['q'] as num?) ?? 0).toInt(),
+    };
+  }
+
+  // ------------------------------------------------------------------ الإنتاج
+
+  Future<int> insertProduction(ProductionEntry e) async {
+    final Database d = await db;
+    final Map<String, Object?> map = e.toMap();
+    map.remove('id');
+    map['created_at'] = DateTime.now().millisecondsSinceEpoch;
+    return d.insert('production', map);
+  }
+
+  Future<void> updateProduction(ProductionEntry e) async {
+    final int? id = e.id;
+    if (id == null) return;
+    final Database d = await db;
+    final Map<String, Object?> map = e.toMap();
+    map.remove('id');
+    await d.update('production', map, where: 'id = ?', whereArgs: <Object?>[id]);
+  }
+
+  Future<void> deleteProduction(int id) async {
+    final Database d = await db;
+    await d.delete('production', where: 'id = ?', whereArgs: <Object?>[id]);
+  }
+
+  Future<List<ProductionEntry>> productionBetween(DateTime from, DateTime toExclusive) async {
+    final Database d = await db;
+    final List<Map<String, Object?>> rows = await d.query(
+      'production',
+      where: 'produced_at >= ? AND produced_at < ?',
+      whereArgs: <Object?>[from.millisecondsSinceEpoch, toExclusive.millisecondsSinceEpoch],
+      orderBy: 'produced_at DESC, id DESC',
+    );
+    return rows.map(ProductionEntry.fromMap).toList();
+  }
+
+  /// مجموع الإنتاج لكل نوع (لكل الفترات).
+  Future<Map<String, int>> producedAll() async {
+    final Database d = await db;
+    final List<Map<String, Object?>> rows =
+        await d.rawQuery('SELECT product, SUM(quantity) AS q FROM production GROUP BY product');
+    return <String, int>{
+      for (final Map<String, Object?> r in rows) r['product'] as String: ((r['q'] as num?) ?? 0).toInt(),
+    };
+  }
+
   // ------------------------------------------------------ النسخ الاحتياطي
 
   Future<Map<String, Object?>> exportAll() async {
@@ -254,13 +429,15 @@ class AppDatabase {
     final List<Map<String, Object?>> pays = await d.query('payments', orderBy: 'id');
     final List<Map<String, Object?>> names = await d.query('names', orderBy: 'id');
     final List<Map<String, Object?>> settings = await d.query('settings');
+    final List<Map<String, Object?>> sales = await d.query('sales', orderBy: 'id');
+    final List<Map<String, Object?>> production = await d.query('production', orderBy: 'id');
     final Map<String, Object?> settingsMap = <String, Object?>{};
     for (final Map<String, Object?> r in settings) {
       settingsMap[r['k'] as String] = r['v'];
     }
     return <String, Object?>{
       'app': 'makbas_alsahn',
-      'format': 1,
+      'format': 2,
       'exported_at': DateTime.now().toIso8601String(),
       'payments': pays
           .map((Map<String, Object?> r) => <String, Object?>{
@@ -275,6 +452,12 @@ class AppDatabase {
           .toList(),
       'names': names.map((Map<String, Object?> r) => r['name']).toList(),
       'settings': settingsMap,
+      'sales': sales
+          .map((Map<String, Object?> r) => Map<String, Object?>.from(r)..remove('id'))
+          .toList(),
+      'production': production
+          .map((Map<String, Object?> r) => Map<String, Object?>.from(r)..remove('id'))
+          .toList(),
     };
   }
 
@@ -293,6 +476,8 @@ class AppDatabase {
       await txn.delete('payments');
       await txn.delete('names');
       await txn.delete('settings');
+      await txn.delete('sales');
+      await txn.delete('production');
 
       final Batch batch = txn.batch();
 
@@ -340,12 +525,57 @@ class AppDatabase {
         count++;
       }
 
+      final dynamic salesList = data['sales'];
+      if (salesList is List) {
+        for (final dynamic item in salesList) {
+          if (item is! Map) continue;
+          try {
+            final Sale sale = Sale.fromMap(Map<String, Object?>.from(item));
+            final String clean = cleanName(sale.customer);
+            if (clean.isEmpty) continue;
+            final String stored = canon.putIfAbsent(normalizeName(clean), () => clean);
+            final Map<String, Object?> map = sale.toMap()..remove('id');
+            map['customer'] = stored;
+            final dynamic createdAt = item['created_at'];
+            map['created_at'] = createdAt is int ? createdAt : sale.soldAt.millisecondsSinceEpoch;
+            batch.insert('sales', map);
+          } catch (_) {
+            // تجاهل السجل التالف
+          }
+        }
+      }
+
+      final dynamic prodList = data['production'];
+      if (prodList is List) {
+        for (final dynamic item in prodList) {
+          if (item is! Map) continue;
+          try {
+            final ProductionEntry e = ProductionEntry.fromMap(Map<String, Object?>.from(item));
+            final Map<String, Object?> map = e.toMap()..remove('id');
+            final dynamic createdAt = item['created_at'];
+            map['created_at'] = createdAt is int ? createdAt : e.producedAt.millisecondsSinceEpoch;
+            batch.insert('production', map);
+          } catch (_) {
+            // تجاهل السجل التالف
+          }
+        }
+      }
+
       canon.forEach((String norm, String name) {
         batch.insert('names', <String, Object?>{'name': name, 'norm': norm});
       });
 
       final dynamic settings = data['settings'];
       if (settings is Map) {
+        settings.forEach((dynamic k, dynamic v) {
+          if (k is String && k.startsWith('sale_') && v is String) {
+            batch.insert(
+              'settings',
+              <String, Object?>{'k': k, 'v': v},
+              conflictAlgorithm: ConflictAlgorithm.replace,
+            );
+          }
+        });
         final dynamic cur = settings['currency'];
         if (cur is String && AppCurrency.all.contains(cur)) {
           batch.insert(

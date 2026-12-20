@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
+import '../utils/format.dart';
 
 /// شريط علوي موحّد: كحلي مع خط برتقالي سفلي (ألوان الأيقونة).
 AppBar brandAppBar(String title, {Color? color, List<Widget>? actions, String? subtitle}) {
@@ -206,6 +207,109 @@ class MoneyLines extends StatelessWidget {
       children: <Widget>[
         for (final String line in lines) Text(line, style: style),
       ],
+    );
+  }
+}
+
+/// شريط اختيار الشهر (السابق / التالي) مع زر "كل الفترات".
+class MonthBar extends StatelessWidget {
+  const MonthBar({
+    super.key,
+    required this.month,
+    required this.allMode,
+    required this.onMonthChanged,
+    required this.onAllModeChanged,
+  });
+
+  final DateTime month;
+  final bool allMode;
+  final ValueChanged<DateTime> onMonthChanged;
+  final ValueChanged<bool> onAllModeChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+      child: Row(
+        children: <Widget>[
+          IconButton(
+            tooltip: 'الشهر السابق',
+            onPressed: allMode ? null : () => onMonthChanged(DateTime(month.year, month.month - 1)),
+            icon: const DirectionalIcon(Icons.chevron_right, color: AppColors.navy),
+          ),
+          Expanded(
+            child: Text(
+              allMode ? 'كل الفترات' : monthTitle(month),
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: AppColors.navy),
+            ),
+          ),
+          IconButton(
+            tooltip: 'الشهر التالي',
+            onPressed: allMode ? null : () => onMonthChanged(DateTime(month.year, month.month + 1)),
+            icon: const DirectionalIcon(Icons.chevron_left, color: AppColors.navy),
+          ),
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 6),
+            child: FilterChip(
+              label: const Text('الكل', style: TextStyle(fontWeight: FontWeight.w700)),
+              selected: allMode,
+              showCheckmark: false,
+              selectedColor: AppColors.orange,
+              backgroundColor: Colors.white,
+              side: BorderSide(color: allMode ? AppColors.orange : AppColors.line),
+              onSelected: onAllModeChanged,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// سطر "عنوان ..... قيمة" داخل بطاقات الملخص.
+class StatLine extends StatelessWidget {
+  const StatLine({
+    super.key,
+    required this.label,
+    required this.lines,
+    this.color = AppColors.text,
+    this.labelColor = AppColors.muted,
+    this.size = 16,
+    this.bold = false,
+  });
+
+  final String label;
+  final List<String> lines;
+  final Color color;
+  final Color labelColor;
+  final double size;
+  final bool bold;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: size - 1,
+                color: labelColor,
+                fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
+              ),
+            ),
+          ),
+          MoneyLines(
+            lines: lines,
+            alignment: CrossAxisAlignment.end,
+            style: TextStyle(fontSize: size, fontWeight: FontWeight.w700, color: color),
+          ),
+        ],
+      ),
     );
   }
 }

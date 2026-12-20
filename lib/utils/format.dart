@@ -144,3 +144,9 @@ String normalizeName(String s) {
   t = t.replaceAll('ة', 'ه');
   return t;
 }
+
+/// اسم يوم الأسبوع للتاريخ (DateTime.weekday: الاثنين=1 ... الأحد=7).
+String kWeekdayName(DateTime d) {
+  const List<String> names = <String>['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد'];
+  return names[d.weekday - 1];
+}
