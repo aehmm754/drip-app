@@ -360,6 +360,7 @@ class _Pages {
     required int index,
     required Future<void> Function() onNewPage,
     Color? accent,
+    double reserveAfter = 0,
   }) async {
     double h = 0;
     for (final TextPainter c in cells) {
@@ -367,7 +368,8 @@ class _Pages {
     }
     h += 24;
 
-    if (y + h > _bottom) {
+    // آخر صف في الجدول ينتقل مع سطر المجموع حتى لا ينفصل المجموع عن جدوله
+    if (y + h + reserveAfter > _bottom) {
       await newPage();
       await onNewPage();
     }
@@ -414,15 +416,15 @@ class _Pages {
   // ----------------------------------------------------------- التوقيع
 
   Future<void> signatures() async {
-    await ensure(260);
-    y += 20;
-    await heading('الاعتماد والتوقيع');
+    const double boxH = 140;
+    await ensure(boxH + 70);
+    y += 10;
     const double gap = 40;
     const double boxW = (_contentW - gap) / 2;
     final List<String> titles = <String>['توقيع المستلم / المحاسب', 'توقيع صاحب المكبس'];
     for (int j = 0; j < 2; j++) {
       final double x = _pageW - _margin - boxW - j * (boxW + gap);
-      final ui.RRect r = ui.RRect.fromRectAndRadius(ui.Rect.fromLTWH(x, y, boxW, 170), const ui.Radius.circular(16));
+      final ui.RRect r = ui.RRect.fromRectAndRadius(ui.Rect.fromLTWH(x, y, boxW, boxH), const ui.Radius.circular(16));
       canvas.drawRRect(
         r,
         ui.Paint()
@@ -430,16 +432,16 @@ class _Pages {
           ..style = ui.PaintingStyle.stroke
           ..strokeWidth = 2,
       );
-      _tp(titles[j], boxW - 40, size: 24, weight: FontWeight.w700, color: AppColors.navy)
-          .paint(canvas, ui.Offset(x + 20, y + 16));
-      canvas.drawRect(ui.Rect.fromLTWH(x + 30, y + 112, boxW - 60, 2), _fill(AppColors.muted.withAlpha(120)));
-      _tp('الاسم والتوقيع', boxW - 40, size: 19, color: AppColors.muted)
-          .paint(canvas, ui.Offset(x + 20, y + 122));
+      _tp(titles[j], boxW - 40, size: 23, weight: FontWeight.w700, color: AppColors.navy)
+          .paint(canvas, ui.Offset(x + 20, y + 14));
+      canvas.drawRect(ui.Rect.fromLTWH(x + 30, y + 96, boxW - 60, 2), _fill(AppColors.muted.withAlpha(120)));
+      _tp('الاسم والتوقيع', boxW - 40, size: 18, color: AppColors.muted)
+          .paint(canvas, ui.Offset(x + 20, y + 104));
     }
-    y += 190;
-    _tp('التاريخ:  ____ / ____ / ________', _contentW, size: 24, color: AppColors.text)
+    y += boxH + 14;
+    _tp('التاريخ:  ____ / ____ / ________', _contentW, size: 23, color: AppColors.text)
         .paint(canvas, ui.Offset(_margin, y));
-    y += 50;
+    y += 44;
   }
 }
 
@@ -494,25 +496,28 @@ Future<Uint8List> buildReportPdf(ReportSnapshot s) async {
       ..sort((Payment a, Payment b) => a.paidAt.compareTo(b.paidAt));
     if (list.isEmpty) continue;
 
+    final Map<String, double> sub = <String, double>{};
+    for (final Payment p in list) {
+      addAmount(sub, p.currency, p.amount);
+    }
+    final List<String> subLines = moneyLines(sub, s.fallbackCurrency);
+
     await pages.heading(cat.title, color: cat.color, trailing: '${list.length} دفعة');
     pages.tableHeader(_payCols, _payTitles, cat.color);
-    final Map<String, double> sub = <String, double>{};
     int i = 0;
     for (final Payment p in list) {
       i++;
-      addAmount(sub, p.currency, p.amount);
       await pages.row(
         _payCols,
         _paymentCells(i, p),
         index: i,
+        reserveAfter: i == list.length ? 30.0 + subLines.length * 36 : 0,
         onNewPage: () async {
           await pages.heading('${cat.title} (تابع)', color: cat.color);
           pages.tableHeader(_payCols, _payTitles, cat.color);
         },
       );
     }
-    final List<String> subLines = moneyLines(sub, s.fallbackCurrency);
-    await pages.ensure(40.0 + subLines.length * 36);
     pages.totalRow('مجموع ${cat.shortTitle}', subLines, cat.color);
   }
 
@@ -531,6 +536,7 @@ Future<Uint8List> buildReportPdf(ReportSnapshot s) async {
         return byCount != 0 ? byCount : a.name.compareTo(b.name);
       });
 
+    final List<String> all = moneyLines(s.filteredTotals, s.fallbackCurrency);
     await pages.heading('مجموع ما استلمه كل شخص', trailing: '${list.length} شخص');
     pages.tableHeader(_personCols, _personTitles, AppColors.navy);
     int i = 0;
@@ -551,14 +557,13 @@ Future<Uint8List> buildReportPdf(ReportSnapshot s) async {
               size: 23, weight: FontWeight.w700, align: TextAlign.center, color: AppColors.navy),
         ],
         index: i,
+        reserveAfter: i == list.length ? 30.0 + all.length * 36 : 0,
         onNewPage: () async {
           await pages.heading('مجموع ما استلمه كل شخص (تابع)');
           pages.tableHeader(_personCols, _personTitles, AppColors.navy);
         },
       );
     }
-    final List<String> all = moneyLines(s.filteredTotals, s.fallbackCurrency);
-    await pages.ensure(40.0 + all.length * 36);
     pages.totalRow('المجموع', all, AppColors.navy);
   }
 

@@ -81,7 +81,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   physics: const NeverScrollableScrollPhysics(),
                   mainAxisSpacing: 14,
                   crossAxisSpacing: 14,
-                  childAspectRatio: 0.8,
+                  childAspectRatio: 0.88,
                   children: <Widget>[
                     for (final PaymentCategory cat in PaymentCategory.all)
                       _CategoryCard(
