@@ -1,0 +1,18 @@
+
+✅ home
+✅ add payment
+✅ report
+✅ settings
+✅ sales
+✅ sale form
+✅ production
+::group::✅ sales pdf
+Helvetica has no Unicode support see https://github.com/DavBfr/dart_pdf/wiki/Fonts-Management
+Helvetica has no Unicode support see https://github.com/DavBfr/dart_pdf/wiki/Fonts-Management
+Helvetica has no Unicode support see https://github.com/DavBfr/dart_pdf/wiki/Fonts-Management
+::endgroup::
+::group::✅ pdf
+Helvetica has no Unicode support see https://github.com/DavBfr/dart_pdf/wiki/Fonts-Management
+::endgroup::
+
+🎉 9 tests passed.

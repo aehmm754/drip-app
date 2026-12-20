@@ -1,0 +1,9 @@
+
+✅ /home/runner/work/drip-app/drip-app/test/format_test.dart: formatNumber يضيف فواصل الآلاف
+✅ /home/runner/work/drip-app/drip-app/test/format_test.dart: normalizeName يوحّد الألف والتاء المربوطة والياء
+✅ /home/runner/work/drip-app/drip-app/test/format_test.dart: normalizeDigits يحوّل الأرقام العربية إلى 0-9
+✅ /home/runner/work/drip-app/drip-app/test/format_test.dart: ThousandsInputFormatter يجمّع الأرقام أثناء الكتابة
+✅ /home/runner/work/drip-app/drip-app/test/format_test.dart: formatTime بنظام 12 ساعة (ص/م)
+✅ /home/runner/work/drip-app/drip-app/test/format_test.dart: moneyLines تعرض كل عملة في سطر
+
+🎉 6 tests passed.
