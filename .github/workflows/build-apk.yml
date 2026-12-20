@@ -1,0 +1,70 @@
+name: Build APK
+
+on:
+  push:
+    branches: [makbas-alsahn]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: "3.35.x"
+          cache: true
+
+      - name: Prepare Android project
+        run: bash tool/prepare_android.sh
+
+      - name: Use fixed signing key (optional secret MAKBAS_KEYSTORE_B64)
+        env:
+          KS: ${{ secrets.MAKBAS_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS" ]; then
+            mkdir -p ~/.android && echo "$KS" | base64 -d > ~/.android/debug.keystore
+            echo "fixed key installed"
+          fi
+
+      - run: flutter --version
+
+      - run: flutter pub get
+
+      - name: Analyze (informational)
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+        continue-on-error: true
+
+      - name: Tests (informational)
+        run: flutter test
+        continue-on-error: true
+
+      - name: Build release APK
+        run: flutter build apk --release
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: makbas-alsahn-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+
+      - name: Publish APK as a release (direct download link)
+        uses: softprops/action-gh-release@v2
+        continue-on-error: true
+        with:
+          tag_name: makbas-build-${{ github.run_number }}
+          name: "مكبس الصحن - build ${{ github.run_number }}"
+          target_commitish: ${{ github.sha }}
+          files: build/app/outputs/flutter-apk/app-release.apk
