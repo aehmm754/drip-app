@@ -12,6 +12,9 @@ if [ ! -d android ]; then
   flutter create --platforms=android --org com.makbas --project-name makbas_alsahn --no-pub .
 fi
 
+# flutter create يضيف اختباراً افتراضياً لا يناسب هذا التطبيق
+rm -f test/widget_test.dart
+
 MANIFEST="android/app/src/main/AndroidManifest.xml"
 sed -i.bak 's|android:label="[^"]*"|android:label="مكبس الصحن"|' "$MANIFEST"
 rm -f "$MANIFEST.bak"
