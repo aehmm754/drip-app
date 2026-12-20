@@ -94,7 +94,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: _QuickAction(
                         icon: Icons.add_shopping_cart_rounded,
                         title: 'بيعة جديدة',
-                        subtitle: 'بلوك 12 • 15 • هوردي',
+                        subtitle: '12 • 15 • هوردي',
                         primary: true,
                         onTap: () => openNewSale(context),
                         onLongPress: widget.onOpenSales,
