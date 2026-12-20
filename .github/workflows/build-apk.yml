@@ -13,9 +13,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
@@ -43,15 +43,27 @@ jobs:
       - run: flutter pub get
 
       - name: Analyze (informational)
-        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+        run: mkdir -p ci_logs && flutter analyze --no-fatal-infos --no-fatal-warnings 2>&1 | tee ci_logs/analyze.log
         continue-on-error: true
 
       - name: Tests (informational)
-        run: flutter test
+        run: flutter test 2>&1 | tee ci_logs/test.log
         continue-on-error: true
 
       - name: Build release APK
-        run: flutter build apk --release
+        run: |
+          set -o pipefail
+          flutter build apk --release 2>&1 | tee ci_logs/build.log
+
+      - name: Save logs to branch makbas-ci-logs
+        if: always()
+        run: |
+          mkdir -p /tmp/logs && cp -r ci_logs/. /tmp/logs/ 2>/dev/null || true
+          cd /tmp/logs
+          git init -q -b makbas-ci-logs
+          git -c user.name=ci -c user.email=ci@local add -A
+          git -c user.name=ci -c user.email=ci@local commit -qm "logs run ${{ github.run_number }}" || exit 0
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" makbas-ci-logs
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
