@@ -81,6 +81,6 @@ void main() {
   });
 
   test('رفض ملف ليس نسخة احتياطية', () async {
-    expect(() => db.importAll(<String, dynamic>{'app': 'other'}), throwsFormatException);
+    await expectLater(db.importAll(<String, dynamic>{'app': 'other'}), throwsFormatException);
   });
 }

@@ -29,7 +29,7 @@ class LedgerScreenState extends State<LedgerScreen> {
   bool _allTime = false;
   EntryType? _type;
   String? _category;
-  List<Entry> _items = const <Entry>[];
+  List<Entry> _all = const <Entry>[];
   bool _loading = true;
   bool _exporting = false;
   int _loadedRevision = -1;
@@ -63,20 +63,25 @@ class LedgerScreenState extends State<LedgerScreen> {
   }
 
   Future<void> _reload(AppController c) async {
-    final List<Entry> rows = _allTime
-        ? await c.database.allEntries()
-        : await c.database.entriesBetween(
-            DateTime(_month.year, _month.month),
-            DateTime(_month.year, _month.month + 1),
-          );
+    final List<Entry> rows = await c.database.allEntries();
     if (!mounted) return;
     setState(() {
-      _items = rows;
+      _all = rows;
       _loading = false;
     });
   }
 
-  String get _periodLabel => _allTime ? 'كل الوقت' : monthTitle(_month);
+  bool get _searching => _search.text.trim().isNotEmpty;
+
+  /// البحث بيدوّر بكل الأشهر، مشان تلاقي العمليات القديمة بسهولة.
+  String get _periodLabel => _allTime || _searching ? 'كل الوقت' : monthTitle(_month);
+
+  List<Entry> get _items {
+    if (_allTime || _searching) return _all;
+    final DateTime from = DateTime(_month.year, _month.month);
+    final DateTime to = DateTime(_month.year, _month.month + 1);
+    return _all.where((Entry e) => !e.at.isBefore(from) && e.at.isBefore(to)).toList();
+  }
 
   List<Entry> get _filtered {
     final String q = arNorm(_search.text);
@@ -116,7 +121,7 @@ class LedgerScreenState extends State<LedgerScreen> {
     setState(() => _exporting = true);
     try {
       if (pdf) {
-        final List<Entry> all = await c.database.allEntries();
+        final List<Entry> all = _all;
         final bytes = await buildPeriodReportPdf(
           periodLabel: _periodLabel,
           filterLabel: _filterLabel,
@@ -232,18 +237,24 @@ class LedgerScreenState extends State<LedgerScreen> {
                   ),
                 ),
                 const SizedBox(height: 10),
-                PeriodBar(
-                  month: _month,
-                  allTime: _allTime,
-                  onMonth: (DateTime m) {
-                    setState(() => _month = m);
-                    _reload(c);
-                  },
-                  onAllTime: (bool v) {
-                    setState(() => _allTime = v);
-                    _reload(c);
-                  },
-                ),
+                if (_searching)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
+                      children: <Widget>[
+                        Icon(Icons.travel_explore_rounded, size: 18, color: AppColors.muted),
+                        SizedBox(width: 6),
+                        Text('عم دوّر بكل الأشهر', style: TextStyle(fontSize: 13, color: AppColors.muted)),
+                      ],
+                    ),
+                  )
+                else
+                  PeriodBar(
+                    month: _month,
+                    allTime: _allTime,
+                    onMonth: (DateTime m) => setState(() => _month = m),
+                    onAllTime: (bool v) => setState(() => _allTime = v),
+                  ),
                 const SizedBox(height: 10),
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,

@@ -17,7 +17,8 @@ dependencies:
   share_plus: ^11.0.0
   file_picker: ^10.1.0
   pdf: ^3.11.0
-  speech_to_text: ^7.5.0
+  # 7.5.0 وما بعد بتطلب Flutter 3.44 — منثبّت 7.4.0 المتوافقة مع Flutter 3.35
+  speech_to_text: 7.4.0
 
 dev_dependencies:
   flutter_test:

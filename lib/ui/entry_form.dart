@@ -447,9 +447,13 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
     switch (_type) {
       case EntryType.pay:
       case EntryType.collect:
+        if (_amountV <= 0) return 'اكتب المبلغ';
+        // بدون اسم مسموح فقط للمصروف/الإيراد المباشر (فاتورة كهربا مثلاً)
+        if (party.isEmpty && _settlesEffective) return 'اكتب الاسم (العملية على حساب شخص)';
+        return null;
       case EntryType.goods:
-        if (party.isEmpty) return 'اكتب الاسم';
-        if (_amountV <= 0) return _type == EntryType.goods ? 'اكتب قيمة البضاعة' : 'اكتب المبلغ';
+        if (_amountV <= 0) return 'اكتب قيمة البضاعة';
+        if (party.isEmpty && _goodsPaid != PaidMode.full) return 'اكتب اسم المورّد لأن في باقي';
         return null;
       case EntryType.sale:
         if (_qtyV <= 0) return 'اكتب عدد القطع';
@@ -589,7 +593,12 @@ class _EntryFormScreenState extends State<EntryFormScreen> {
     final EntryDraft d = widget.draft!;
     final List<String> problems = <String>[];
     if (d.typeGuessed) problems.add('ما فهمت نوع العملية، اختارها من تحت');
-    if (_type.needsParty && _type != EntryType.sale && cleanName(_party.text).isEmpty) problems.add('ما فهمت الاسم');
+    if (_type.needsParty &&
+        _type != EntryType.sale &&
+        cleanName(_party.text).isEmpty &&
+        (_type != EntryType.pay || _settlesEffective)) {
+      problems.add('ما فهمت الاسم');
+    }
     if ((_type == EntryType.pay || _type == EntryType.collect || _type == EntryType.goods) && _amountV <= 0) {
       problems.add('ما فهمت المبلغ');
     }

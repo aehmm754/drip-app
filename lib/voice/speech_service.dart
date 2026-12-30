@@ -60,6 +60,7 @@ class SpeechService {
     return preferred ?? 'ar_SA';
   }
 
+  /// [phrases] أسماء وكلمات متوقعة (محجوزة لنسخة أحدث من خدمة الصوت تدعم تحيّز التعرف).
   Future<void> start({
     required void Function(List<String> alternatives, bool isFinal) onResult,
     void Function(double level)? onLevel,
@@ -88,7 +89,6 @@ class SpeechService {
         pauseFor: const Duration(seconds: 4),
         listenFor: const Duration(seconds: 45),
         localeId: localeId,
-        contextualPhrases: phrases.isEmpty ? null : phrases,
       ),
     );
   }
