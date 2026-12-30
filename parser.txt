@@ -1,0 +1,184 @@
+سلمت أبو خالد مليون ونص حق بحص
+  => type=pay | party=أبو خالد* | amount=1,500,000 | cat=gravel
+سلمت أحمد يومية 50 ألف
+  => type=pay | party=أحمد* | amount=50,000 | cat=labor
+سلمت أحمد خمسين ألف يومية
+  => type=pay | party=أحمد* | amount=50,000 | cat=labor
+اكتب سلمت سامر 300 ألف من حسابه
+  => type=pay | party=سامر* | amount=300,000 | settles=true
+دفعت لمحطة الكسوة 900 ألف مازوت
+  => type=pay | party=محطة الكسوة* | amount=900,000 | cat=diesel
+مبارح سلمت العمال 250 ألف يومية
+  => type=pay | party=العمال* | amount=250,000 | cat=labor | at=29/12/2026
+سلمت أبو علي ميتين ألف حق تصليح المكبس
+  => type=pay | party=أبو علي | amount=200,000 | cat=maintenance
+سلمت خالد مليونين وخمسمية ألف حق شمينتو
+  => type=pay | party=خالد | amount=2,500,000 | cat=cement
+عطيت ابو سمير 100 دولار سلفة
+  => type=pay | party=ابو سمير | amount=100 | cur=USD | settles=true
+سلمه فلان 75 ألف
+  => type=pay | party=فلان | amount=75,000
+سلمت محمد الحلبي 3 مليون و200 ألف حق شمينتو
+  => type=pay | party=محمد الحلبي | amount=3,200,000 | cat=cement
+سلمت أحمد تلتميت ألف يومية أسبوع
+  => type=pay | party=أحمد* | amount=300,000 | cat=labor
+قبضت من أبو محمود 2 مليون
+  => type=collect | party=أبو محمود* | amount=2,000,000
+قبضت من المهندس سامي 500 دولار
+  => type=collect | party=المهندس سامي* | amount=500 | cur=USD
+استلمت من أبو محمود مليون ليرة
+  => type=collect | party=أبو محمود* | amount=1,000,000 | cur=SYP
+أبو محمود دفعلي 800 ألف
+  => type=collect | party=أبو محمود* | amount=800,000
+استلمت من سعيد دفعة 400 ألف حق البلوك
+  => type=collect | party=سعيد | amount=400,000 | details=البلوك
+استلمت 100 كيس شمينتو من معمل عدرا بقيمة 4 مليون و200 ألف
+  => type=goods | party=معمل عدرا* | amount=4,200,000 | cat=cement | qty=100 كيس | details=100 كيس شمينتو
+استلمت نقلة بحص من أبو خالد بمليون ونص
+  => type=goods | party=أبو خالد* | amount=1,500,000 | cat=gravel | qty=1 نقلة | details=نقلة بحص
+وصلني نقلتين بحص من أبو خالد كل نقلة مليون و400
+  => type=goods | party=أبو خالد* | amount=2,800,000 | cat=gravel | qty=2 نقلة | price=1,400,000 | details=نقلتين بحص
+استلمت 200 ليتر مازوت من محطة الكسوة ب 900 ألف ودفعت 500 ألف
+  => type=goods | party=محطة الكسوة* | amount=900,000 | cat=diesel | qty=200 ليتر | paidMode=partial | paid=500,000 | details=200 ليتر مازوت
+اشتريت 50 كيس شمينتو من أبو محمد ب مليونين ودفعت كاش
+  => type=goods | party=أبو محمد | suggest=أبو محمود | amount=2,000,000 | cat=cement | qty=50 كيس | paidMode=full | details=50 كيس شمينتو
+استلمت بضاعة من معمل عدرا 100 كيس على الحساب 4 مليون
+  => type=goods | party=معمل عدرا* | amount=4,000,000 | qty=100 كيس | paidMode=none | details=100 كيس بضاعة
+بعت 1200 بلوك 12 لأبو محمود الحبة ب2600
+  => type=sale | party=أبو محمود* | amount=3,120,000 | product=b12 | qty=1,200 | price=2,600
+بعت 800 بلوك هوردي للمعلم سعيد بسعر 3700 والنقل على الزبون نقلتين كل نقلة 150 ألف
+  => type=sale | party=المعلم سعيد | amount=2,960,000 | product=hourdi | qty=800 | price=3,700 | tripFee=150,000 | trips=2 | payer=customer
+بعت لأبو محمود 2000 بلوك 15 سعر القطعة 3100 وقبضت مليون
+  => type=sale | party=أبو محمود* | amount=6,200,000 | product=b15 | qty=2,000 | price=3,100 | paidMode=partial | paid=1,000,000
+بيع 500 بلوك نمرة 12 للمقاول رامي ب 2500 الحبة كاش
+  => type=sale | party=المقاول رامي | amount=1,250,000 | product=b12 | qty=500 | price=2,500 | paidMode=full
+بعت 1000 بلوكة طناش لسعيد ب 2600 على الحساب
+  => type=sale | party=سعيد | amount=2,600,000 | product=b12 | qty=1,000 | price=2,600 | paidMode=none
+بعت 600 حجرة 15 لأبو أحمد بسعر 3000 والنقل علينا
+  => type=sale | party=أبو أحمد | suggest=أبو محمود | amount=1,800,000 | product=b15 | qty=600 | price=3,000 | payer=plant
+انتجنا اليوم 900 بلوك 15
+  => type=production | product=b15 | qty=900 | at=30/12/2026
+صبينا مبارح ألف وخمسمية بلوكة هوردي
+  => type=production | product=hourdi | qty=1,500 | at=29/12/2026
+إنتاج 1200 بلوك 12
+  => type=production | product=b12 | qty=1,200
+سلمت أحمد 50 ألف يومية بتاريخ 15/12
+  => type=pay | party=أحمد* | amount=50,000 | cat=labor | at=15/12/2026
+قبل مبارح قبضت من سعيد 100 ألف
+  => type=collect | party=سعيد | amount=100,000 | at=28/12/2026
+اكتب سلمة أبو خالد مليون مشان البحص
+  => type=pay | party=أبو خالد* | amount=1,000,000 | cat=gravel
+سجل استلام 5 طن حديد من أبو سمير بمليونين ونص ما دفعت
+  => type=goods | party=أبو سمير | amount=2,500,000 | qty=5 طن | paidMode=none | details=5 طن حديد
+قبضت من أبو محمود 500 ألف حق البلوك
+  => type=collect | party=أبو محمود* | amount=500,000 | details=البلوك
+بعت 300 بلوك 12 بسعر 2600
+  => type=sale | amount=780,000 | product=b12 | qty=300 | price=2,600
+سلمت 200 ألف لأحمد
+  => type=pay | party=أحمد* | amount=200,000
+دفعت للعمال 400 ألف
+  => type=pay | party=العمال* | amount=400,000 | cat=labor
+سلمت السواق 100 ألف أجرة نقل
+  => type=pay | party=السواق | amount=100,000 | cat=transport
+بعت 1500 بلوك 12 لأبو محمود 2600 الحبة النقل 3 نقلات كل نقلة 125 ألف على الزبون
+  => type=sale | party=أبو محمود* | amount=3,900,000 | product=b12 | qty=1,500 | price=2,600 | tripFee=125,000 | trips=3 | payer=customer
+استلمت من أبو خالد نقلة بحص
+  => type=goods | party=أبو خالد* | cat=gravel | qty=1 نقلة | details=نقلة بحص
+سلمت أحمد مية وخمسين ألف
+  => type=pay | party=أحمد* | amount=150,000
+سلمت أحمد ميتين وخمسين ألف
+  => type=pay | party=أحمد* | amount=250,000
+قبضت من سعيد تلت ملايين
+  => type=collect | party=سعيد | amount=3,000,000
+قبضت من سعيد مليون وتلتمية
+  => type=collect | party=سعيد | amount=1,300,000
+سلمت أحمد خمس تلاف
+  => type=pay | party=أحمد* | amount=5,000
+سلمت أحمد نص مليون
+  => type=pay | party=أحمد* | amount=500,000
+سلمت أحمد ربع مليون
+  => type=pay | party=أحمد* | amount=250,000
+سلمت أحمد 1,500,000
+  => type=pay | party=أحمد* | amount=1,500,000
+سلمت أحمد ١٥٠ ألف
+  => type=pay | party=أحمد* | amount=150,000
+بعت 2000 بلوك 15 للمهندس سامي كل قطعة 3100 دفع مليونين والباقي دين
+  => type=sale | party=المهندس سامي* | amount=6,200,000 | product=b15 | qty=2,000 | price=3,100 | paidMode=none | paid=2,000,000
+استلمت نقلة رمل من أبو خالد النقلة بمليون ومية
+  => type=goods | party=أبو خالد* | amount=1,100,000 | cat=gravel | qty=1 نقلة | price=1,100,000 | details=نقلة رمل النقلة
+سلمت أبو خالد حق نقلتين بحص 3 مليون
+  => type=pay | party=أبو خالد* | amount=3,000,000 | cat=gravel | qty=2 نقلة | details=نقلتين بحص
+سلمت ابو خالد 3 مليون حق نقلتين بحص
+  => type=pay | party=أبو خالد* | amount=3,000,000 | cat=gravel | qty=2 نقلة | details=نقلتين بحص
+صرفت 150 ألف صيانة للمكبس
+  => type=pay | amount=150,000 | cat=maintenance
+سلمت لسعيد 100 ألف
+  => type=pay | party=سعيد | amount=100,000
+سلمت لؤي 100 ألف
+  => type=pay | party=لؤي | amount=100,000
+سعيد سلمته مليون
+  => type=pay | party=سعيد | amount=1,000,000
+خالد قبضت منه 300 ألف
+  => type=collect | party=خالد | amount=300,000
+اكتب أحمد سلمته 50 ألف يومية
+  => type=pay | party=أحمد* | amount=50,000 | cat=labor
+استلام من أبو محمود مليون
+  => type=collect | party=أبو محمود* | amount=1,000,000
+استلام بحص من أبو خالد نقلة بمليون
+  => type=goods | party=أبو خالد* | amount=1,000,000 | cat=gravel | qty=1 نقلة | details=نقلة بحص
+تسليم أحمد 50 ألف
+  => type=pay | party=أحمد* | amount=50,000
+بيع 500 بلوك 12 لأبو محمود الحبه ب 2600
+  => type=sale | party=أبو محمود* | amount=1,300,000 | product=b12 | qty=500 | price=2,600
+1200 بلوك 12 لأبو محمود ب 2600
+  => type=sale? | party=أبو محمود* | amount=3,120,000 | product=b12 | qty=1,200 | price=2,600
+سلمت ابو خالد 1500000 ليره حق بحص
+  => type=pay | party=أبو خالد* | amount=1,500,000 | cur=SYP | cat=gravel
+قبضت 500 دولار من المهندس سامي
+  => type=collect | party=المهندس سامي* | amount=500 | cur=USD
+اليوم انتاج بلوك 12 ألفين
+  => type=production | product=b12 | qty=2,000 | at=30/12/2026
+وصلني نقلتين رمل من أبو خالد النقلة بمليون
+  => type=goods | party=أبو خالد* | amount=2,000,000 | cat=gravel | qty=2 نقلة | price=1,000,000 | details=نقلتين رمل النقلة
+بعت 1000 بلوك 15 لسعيد النقلة 150 ألف نقلتين
+  => type=sale | party=سعيد | product=b15 | qty=1,000 | tripFee=150,000 | trips=2
+سلمت ابو خالد مليون وخمس ميه الف
+  => type=pay | party=أبو خالد* | amount=1,500,000
+بعت الف و مئتين بلوك 12 لابو محمود الحبه بالفين و ست مية
+  => type=sale | party=أبو محمود* | amount=3,120,000 | product=b12 | qty=1,200 | price=2,600
+دفعت فاتورة الكهربا 300 ألف
+  => type=pay | amount=300,000 | cat=other | details=فاتورة الكهربا
+سلمت محمد 1500 دولار حق حديد
+  => type=pay | party=محمد | amount=1,500 | cur=USD | details=حديد
+سلمت أحمد 50 ألف و3 أيام يومية
+  => type=pay | party=أحمد* | amount=50,000 | cat=labor | qty=3 يوم | details=3 أيام يومية
+سلمت أحمد مليون و500 ألف
+  => type=pay | party=أحمد* | amount=1,500,000
+قبضت من سعيد ألفين وخمسمية دولار
+  => type=collect | party=سعيد | amount=2,500 | cur=USD
+سلمت ابو خالد تلات مية وخمسين ألف
+  => type=pay | party=أبو خالد* | amount=350,000
+سلمت ابو خالد مليون و نص حق البحص
+  => type=pay | party=أبو خالد* | amount=1,500,000 | cat=gravel
+قبضت من ابو محمود ١٬٥٠٠٬٠٠٠
+  => type=collect | party=أبو محمود* | amount=1,500,000
+استلمت من معمل عدرا مية كيس شمينتو بأربع ملايين
+  => type=goods | party=معمل عدرا* | amount=4,000,000 | cat=cement | qty=100 كيس | details=100 كيس شمينتو
+سلفت أحمد 100 ألف
+  => type=pay | party=أحمد* | amount=100,000 | settles=true
+اشتريت مازوت 100 ليتر بمليون
+  => type=goods | amount=1,000,000 | cat=diesel | qty=100 ليتر | paidMode=full | details=100 ليتر مازوت
+رجعلي أبو محمود 200 ألف
+  => type=collect | party=أبو محمود* | amount=200,000
+سجل عندك سلمت أبو خالد مليون
+  => type=pay | party=أبو خالد* | amount=1,000,000
+استلمت مصاري من أبو محمود مليون
+  => type=collect | party=أبو محمود* | amount=1,000,000
+وصل بحص من أبو خالد نقلتين
+  => type=goods | party=أبو خالد* | cat=gravel | qty=2 نقلة | details=نقلتين بحص
+دفعت حق مازوت 500 ألف لمحطة الكسوة
+  => type=pay | party=محطة الكسوة* | amount=500,000 | cat=diesel
+سلمت لأبو خالد مليون على الحساب
+  => type=pay | party=أبو خالد* | amount=1,000,000 | settles=true
+اليوم طلعنا 1500 بلوكة 15
+  => type=production | product=b15 | qty=1,500 | at=30/12/2026

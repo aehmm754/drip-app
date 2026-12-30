@@ -1,0 +1,116 @@
+
+✅ /home/runner/work/drip-app/drip-app/test/ledger_test.dart: حساب كل شخص (إلو / عليه)
+✅ /home/runner/work/drip-app/drip-app/test/ledger_test.dart: ملخص الفترة: الصندوق والمصاريف والمبيعات
+✅ /home/runner/work/drip-app/drip-app/test/ledger_test.dart: المخزون = الإنتاج − المبيع
+✅ /home/runner/work/drip-app/drip-app/test/ledger_test.dart: أجرة النقل على الزبون أو على المكبس
+✅ /home/runner/work/drip-app/drip-app/test/ledger_test.dart: BalanceTotals
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: سلمت أبو خالد مليون ونص حق بحص
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: سلمت أحمد يومية 50 ألف
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: سلمت أحمد خمسين ألف يومية
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: اكتب سلمت سامر 300 ألف من حسابه
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: دفعت لمحطة الكسوة 900 ألف مازوت
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: مبارح سلمت العمال 250 ألف يومية
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: سلمت أبو علي ميتين ألف حق تصليح المكبس
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: سلمت خالد مليونين وخمسمية ألف حق شمينتو
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: عطيت ابو سمير 100 دولار سلفة
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: سلمه فلان 75 ألف
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: سلمت محمد الحلبي 3 مليون و200 ألف حق شمينتو
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: سلمت أحمد تلتميت ألف يومية أسبوع
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: قبضت من أبو محمود 2 مليون
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: قبضت من المهندس سامي 500 دولار
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: استلمت من أبو محمود مليون ليرة
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: أبو محمود دفعلي 800 ألف
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: استلمت من سعيد دفعة 400 ألف حق البلوك
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: استلمت 100 كيس شمينتو من معمل عدرا بقيمة 4 مليون و200 ألف
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: استلمت نقلة بحص من أبو خالد بمليون ونص
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: وصلني نقلتين بحص من أبو خالد كل نقلة مليون و400
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: استلمت 200 ليتر مازوت من محطة الكسوة ب 900 ألف ودفعت 500 ألف
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: اشتريت 50 كيس شمينتو من أبو محمد ب مليونين ودفعت كاش
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: استلمت بضاعة من معمل عدرا 100 كيس على الحساب 4 مليون
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: بعت 1200 بلوك 12 لأبو محمود الحبة ب2600
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: بعت 800 بلوك هوردي للمعلم سعيد بسعر 3700 والنقل على الزبون نقلتين كل نقلة 150 ألف
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: بعت لأبو محمود 2000 بلوك 15 سعر القطعة 3100 وقبضت مليون
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: بيع 500 بلوك نمرة 12 للمقاول رامي ب 2500 الحبة كاش
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: بعت 1000 بلوكة طناش لسعيد ب 2600 على الحساب
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: بعت 600 حجرة 15 لأبو أحمد بسعر 3000 والنقل علينا
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: انتجنا اليوم 900 بلوك 15
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: صبينا مبارح ألف وخمسمية بلوكة هوردي
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: إنتاج 1200 بلوك 12
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: سلمت أحمد 50 ألف يومية بتاريخ 15/12
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: قبل مبارح قبضت من سعيد 100 ألف
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: اكتب سلمة أبو خالد مليون مشان البحص
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: سجل استلام 5 طن حديد من أبو سمير بمليونين ونص ما دفعت
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: قبضت من أبو محمود 500 ألف حق البلوك
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: بعت 300 بلوك 12 بسعر 2600
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: سلمت 200 ألف لأحمد
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: دفعت للعمال 400 ألف
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: سلمت السواق 100 ألف أجرة نقل
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: بعت 1500 بلوك 12 لأبو محمود 2600 الحبة النقل 3 نقلات كل نقلة 125 ألف على الزبون
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: استلمت من أبو خالد نقلة بحص
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: سلمت أحمد مية وخمسين ألف
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: سلمت أحمد ميتين وخمسين ألف
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: قبضت من سعيد تلت ملايين
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: قبضت من سعيد مليون وتلتمية
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: سلمت أحمد خمس تلاف
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: سلمت أحمد نص مليون
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: سلمت أحمد ربع مليون
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: سلمت أحمد 1,500,000
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: سلمت أحمد ١٥٠ ألف
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: بعت 2000 بلوك 15 للمهندس سامي كل قطعة 3100 دفع مليونين والباقي دين
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: استلمت نقلة رمل من أبو خالد النقلة بمليون ومية
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: سلمت أبو خالد حق نقلتين بحص 3 مليون
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: سلمت ابو خالد 3 مليون حق نقلتين بحص
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: صرفت 150 ألف صيانة للمكبس
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: سلمت لسعيد 100 ألف
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: سلمت لؤي 100 ألف
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: سعيد سلمته مليون
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: خالد قبضت منه 300 ألف
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: اكتب أحمد سلمته 50 ألف يومية
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: استلام من أبو محمود مليون
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: استلام بحص من أبو خالد نقلة بمليون
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: تسليم أحمد 50 ألف
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: بيع 500 بلوك 12 لأبو محمود الحبه ب 2600
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: 1200 بلوك 12 لأبو محمود ب 2600
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: سلمت ابو خالد 1500000 ليره حق بحص
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: قبضت 500 دولار من المهندس سامي
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: اليوم انتاج بلوك 12 ألفين
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: وصلني نقلتين رمل من أبو خالد النقلة بمليون
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: بعت 1000 بلوك 15 لسعيد النقلة 150 ألف نقلتين
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: سلمت ابو خالد مليون وخمس ميه الف
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: بعت الف و مئتين بلوك 12 لابو محمود الحبه بالفين و ست مية
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: دفعت فاتورة الكهربا 300 ألف
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: سلمت محمد 1500 دولار حق حديد
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: سلمت أحمد 50 ألف و3 أيام يومية
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: سلمت أحمد مليون و500 ألف
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: قبضت من سعيد ألفين وخمسمية دولار
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: سلمت ابو خالد تلات مية وخمسين ألف
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: سلمت ابو خالد مليون و نص حق البحص
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: قبضت من ابو محمود ١٬٥٠٠٬٠٠٠
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: استلمت من معمل عدرا مية كيس شمينتو بأربع ملايين
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: سلفت أحمد 100 ألف
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: اشتريت مازوت 100 ليتر بمليون
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: رجعلي أبو محمود 200 ألف
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: سجل عندك سلمت أبو خالد مليون
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: استلمت مصاري من أبو محمود مليون
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: وصل بحص من أبو خالد نقلتين
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: دفعت حق مازوت 500 ألف لمحطة الكسوة
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: سلمت لأبو خالد مليون على الحساب
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: اليوم طلعنا 1500 بلوكة 15
+✅ /home/runner/work/drip-app/drip-app/test/parser_test.dart: parseBest يختار الفهم الأكمل من اقتراحات الصوت
+✅ /home/runner/work/drip-app/drip-app/test/db_test.dart: إضافة عمليات وتوحيد الأسماء
+✅ /home/runner/work/drip-app/drip-app/test/db_test.dart: اقتراح الأسماء
+✅ /home/runner/work/drip-app/drip-app/test/db_test.dart: تعديل الاسم مع دمج الحسابات
+✅ /home/runner/work/drip-app/drip-app/test/db_test.dart: النسخ الاحتياطي: تصدير ثم استعادة
+✅ /home/runner/work/drip-app/drip-app/test/db_test.dart: استعادة نسخة من التطبيق القديم (الصيغة 2)
+✅ /home/runner/work/drip-app/drip-app/test/db_test.dart: رفض ملف ليس نسخة احتياطية
+✅ /home/runner/work/drip-app/drip-app/test/format_test.dart: formatNumber يضيف فواصل الآلاف
+✅ /home/runner/work/drip-app/drip-app/test/format_test.dart: normalizeName يوحّد الألف والتاء المربوطة والياء
+✅ /home/runner/work/drip-app/drip-app/test/format_test.dart: normalizeDigits يحوّل الأرقام العربية إلى 0-9
+✅ /home/runner/work/drip-app/drip-app/test/format_test.dart: ThousandsInputFormatter يجمّع الأرقام أثناء الكتابة
+✅ /home/runner/work/drip-app/drip-app/test/format_test.dart: formatTime بنظام 12 ساعة (ص/م)
+✅ /home/runner/work/drip-app/drip-app/test/format_test.dart: moneyLines تعرض كل عملة في سطر
+✅ /home/runner/work/drip-app/drip-app/test/format_test.dart: arNorm يوحّد الكتابة
+✅ /home/runner/work/drip-app/drip-app/test/format_test.dart: dayTitle: اليوم / مبارح
+✅ /home/runner/work/drip-app/drip-app/test/format_test.dart: parseAmount يقرأ الفواصل والأرقام العربية
+
+🎉 113 tests passed.
