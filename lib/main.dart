@@ -10,7 +10,7 @@ Future<void> main() async {
   try {
     await controller.init();
   } catch (_) {
-    // في حال تعذر قراءة الإعدادات نكمل بالقيم الافتراضية.
+    // نكمل بالقيم الافتراضية إذا تعذرت قراءة الإعدادات.
   }
   runApp(MakbasApp(controller: controller));
 }

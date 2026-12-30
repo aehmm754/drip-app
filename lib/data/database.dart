@@ -1,593 +1,574 @@
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
-import '../models/payment.dart';
-import '../models/production.dart';
-import '../models/sale.dart';
-import '../utils/format.dart';
+import '../core/arabic.dart';
+import '../core/format.dart';
+import 'models.dart';
 
-/// اسم محفوظ مع عدد دفعاته.
-class NameEntry {
-  const NameEntry({required this.id, required this.name, required this.count});
+/// اسم محفوظ في قائمة الأسماء.
+class PartyRow {
+  const PartyRow({required this.name, this.phone, this.count = 0, this.lastAt});
 
-  final int id;
   final String name;
+  final String? phone;
   final int count;
+  final DateTime? lastAt;
 }
 
-/// قاعدة البيانات المحلية (SQLite) - تعمل بالكامل بدون إنترنت.
+/// قاعدة البيانات المحلية (SQLite) - تعمل بدون إنترنت.
 class AppDatabase {
   AppDatabase._();
 
   static final AppDatabase instance = AppDatabase._();
 
+  static const int _version = 3;
   Database? _db;
 
-  Future<Database> get db async {
-    final Database? existing = _db;
-    if (existing != null) return existing;
-    final Database opened = await _open();
-    _db = opened;
-    return opened;
-  }
+  Future<Database> get db async => _db ??= await _open();
 
   Future<Database> _open() async {
     final String dir = await getDatabasesPath();
     final String path = p.join(dir, 'makbas_alsahn.db');
     return openDatabase(
       path,
-      version: 2,
-      onUpgrade: (Database d, int oldVersion, int newVersion) async {
-        if (oldVersion < 2) {
-          await _createV2(d);
-        }
-      },
+      version: _version,
       onCreate: (Database d, int version) async {
-        await d.execute('''
-          CREATE TABLE payments (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            category TEXT NOT NULL,
-            name TEXT NOT NULL,
-            amount REAL NOT NULL,
-            currency TEXT NOT NULL,
-            details TEXT,
-            paid_at INTEGER NOT NULL,
-            created_at INTEGER NOT NULL
-          )
-        ''');
-        await d.execute('CREATE INDEX idx_payments_paid_at ON payments(paid_at)');
-        await d.execute('''
-          CREATE TABLE names (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL,
-            norm TEXT NOT NULL UNIQUE
-          )
-        ''');
-        await d.execute('''
-          CREATE TABLE settings (
-            k TEXT PRIMARY KEY,
-            v TEXT
-          )
-        ''');
-        await _createV2(d);
+        await _createSchema(d);
+      },
+      onUpgrade: (Database d, int oldVersion, int newVersion) async {
+        if (oldVersion < 3) {
+          await _createSchema(d);
+          await _migrateLegacy(d);
+        }
       },
     );
   }
 
-  /// جداول الإصدار 2: المبيعات والإنتاج.
-  static Future<void> _createV2(Database d) async {
+  static Future<void> _createSchema(DatabaseExecutor d) async {
     await d.execute('''
-      CREATE TABLE IF NOT EXISTS sales (
+      CREATE TABLE IF NOT EXISTS entries (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        product TEXT NOT NULL,
-        customer TEXT NOT NULL,
-        pieces INTEGER NOT NULL,
-        unit_cost REAL NOT NULL,
-        unit_price REAL NOT NULL,
-        truck_capacity INTEGER NOT NULL DEFAULT 0,
-        trip_fee REAL NOT NULL DEFAULT 0,
-        trips INTEGER NOT NULL DEFAULT 0,
-        transport_payer TEXT NOT NULL DEFAULT 'plant',
+        type TEXT NOT NULL,
+        party TEXT,
+        category TEXT,
+        product TEXT,
+        amount REAL NOT NULL DEFAULT 0,
         currency TEXT NOT NULL,
-        notes TEXT,
-        sold_at INTEGER NOT NULL,
+        quantity REAL,
+        unit TEXT,
+        unit_price REAL,
+        unit_cost REAL,
+        truck_capacity INTEGER,
+        trip_fee REAL,
+        trips INTEGER,
+        transport_payer TEXT,
+        paid REAL,
+        settles INTEGER NOT NULL DEFAULT 0,
+        details TEXT,
+        voice_text TEXT,
+        at INTEGER NOT NULL,
         created_at INTEGER NOT NULL
       )
     ''');
-    await d.execute('CREATE INDEX IF NOT EXISTS idx_sales_sold_at ON sales(sold_at)');
+    await d.execute('CREATE INDEX IF NOT EXISTS idx_entries_at ON entries(at)');
+    await d.execute('CREATE INDEX IF NOT EXISTS idx_entries_party ON entries(party)');
     await d.execute('''
-      CREATE TABLE IF NOT EXISTS production (
+      CREATE TABLE IF NOT EXISTS parties (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        product TEXT NOT NULL,
-        quantity INTEGER NOT NULL,
-        notes TEXT,
-        produced_at INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        norm TEXT NOT NULL UNIQUE,
+        phone TEXT,
         created_at INTEGER NOT NULL
       )
     ''');
-    await d.execute('CREATE INDEX IF NOT EXISTS idx_production_at ON production(produced_at)');
+    await d.execute('''
+      CREATE TABLE IF NOT EXISTS settings (
+        k TEXT PRIMARY KEY,
+        v TEXT
+      )
+    ''');
+  }
+
+  static Future<bool> _hasTable(DatabaseExecutor d, String name) async {
+    final List<Map<String, Object?>> r = await d.rawQuery(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
+      <Object?>[name],
+    );
+    return r.isNotEmpty;
+  }
+
+  /// ترحيل جداول الإصدارات القديمة (دفعات، مبيعات، إنتاج، أسماء) إلى السجل الموحّد.
+  static Future<void> _migrateLegacy(DatabaseExecutor d) async {
+    final Map<String, Object?> legacy = <String, Object?>{'app': 'makbas_alsahn', 'format': 2};
+    if (await _hasTable(d, 'payments')) {
+      legacy['payments'] = await d.query('payments', orderBy: 'id');
+    }
+    if (await _hasTable(d, 'sales')) {
+      legacy['sales'] = await d.query('sales', orderBy: 'id');
+    }
+    if (await _hasTable(d, 'production')) {
+      legacy['production'] = await d.query('production', orderBy: 'id');
+    }
+    if (await _hasTable(d, 'names')) {
+      final List<Map<String, Object?>> names = await d.query('names', orderBy: 'id');
+      legacy['names'] = names.map((Map<String, Object?> r) => r['name']).toList();
+    }
+    final LegacyConversion conv = convertBackup(legacy);
+    final int now = DateTime.now().millisecondsSinceEpoch;
+    for (final Entry e in conv.entries) {
+      final Map<String, Object?> map = e.toMap()..remove('id');
+      map['created_at'] = now;
+      await d.insert('entries', map);
+    }
+    for (final String n in conv.parties) {
+      await d.insert(
+        'parties',
+        <String, Object?>{'name': n, 'norm': normalizeName(n), 'created_at': now},
+        conflictAlgorithm: ConflictAlgorithm.ignore,
+      );
+    }
+    for (final String t in <String>['payments', 'sales', 'production', 'names']) {
+      await d.execute('DROP TABLE IF EXISTS $t');
+    }
   }
 
   // ---------------------------------------------------------------- الإعدادات
 
-  Future<String?> getSetting(String k) async {
+  Future<String?> getSetting(String key) async {
     final Database d = await db;
-    final List<Map<String, Object?>> rows =
-        await d.query('settings', where: 'k = ?', whereArgs: <Object?>[k], limit: 1);
-    if (rows.isEmpty) return null;
-    return rows.first['v'] as String?;
+    final List<Map<String, Object?>> r =
+        await d.query('settings', where: 'k = ?', whereArgs: <Object?>[key], limit: 1);
+    if (r.isEmpty) return null;
+    return r.first['v'] as String?;
   }
 
-  Future<void> setSetting(String k, String v) async {
+  Future<double?> getDouble(String key) async {
+    final String? v = await getSetting(key);
+    return v == null ? null : double.tryParse(v);
+  }
+
+  Future<void> setSetting(String key, String? value) async {
     final Database d = await db;
+    if (value == null) {
+      await d.delete('settings', where: 'k = ?', whereArgs: <Object?>[key]);
+      return;
+    }
     await d.insert(
       'settings',
-      <String, Object?>{'k': k, 'v': v},
+      <String, Object?>{'k': key, 'v': value},
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
   }
 
-  // ------------------------------------------------------------------ الأسماء
+  // ---------------------------------------------------------------- الأسماء
 
-  /// يرجع الاسم المعتمد: إن وُجد اسم مطابق (بعد التوحيد) يرجع المخزن، وإلا يحفظ الجديد.
-  Future<String> _resolveName(DatabaseExecutor ex, String raw) async {
+  /// يعيد الاسم المحفوظ المطابق (حتى لا تتكرر "أحمد" و"احمد")، ويضيفه إذا كان جديداً.
+  static Future<String> _resolveParty(DatabaseExecutor d, String raw) async {
     final String clean = cleanName(raw);
-    final String key = normalizeName(clean);
-    final List<Map<String, Object?>> rows =
-        await ex.query('names', where: 'norm = ?', whereArgs: <Object?>[key], limit: 1);
-    if (rows.isNotEmpty) {
-      return rows.first['name'] as String;
-    }
-    await ex.insert('names', <String, Object?>{'name': clean, 'norm': key});
+    if (clean.isEmpty) return clean;
+    final String norm = normalizeName(clean);
+    final List<Map<String, Object?>> r =
+        await d.query('parties', where: 'norm = ?', whereArgs: <Object?>[norm], limit: 1);
+    if (r.isNotEmpty) return r.first['name'] as String;
+    await d.insert(
+      'parties',
+      <String, Object?>{'name': clean, 'norm': norm, 'created_at': DateTime.now().millisecondsSinceEpoch},
+      conflictAlgorithm: ConflictAlgorithm.ignore,
+    );
     return clean;
   }
 
-  Future<String> addName(String raw) async {
+  Future<String> addParty(String raw) async {
     final Database d = await db;
-    return d.transaction<String>((Transaction txn) => _resolveName(txn, raw));
+    return _resolveParty(d, raw);
   }
 
-  Future<List<NameEntry>> allNames() async {
+  /// كل الأسماء مع عدد عملياتها وآخر عملية.
+  Future<List<PartyRow>> allParties() async {
     final Database d = await db;
     final List<Map<String, Object?>> rows = await d.rawQuery(
-      'SELECT n.id AS id, n.name AS name, '
-      '((SELECT COUNT(*) FROM payments p WHERE p.name = n.name) + '
-      '(SELECT COUNT(*) FROM sales s WHERE s.customer = n.name)) AS cnt '
-      'FROM names n ORDER BY n.norm',
+      'SELECT p.name AS name, p.phone AS phone, '
+      '(SELECT COUNT(*) FROM entries e WHERE e.party = p.name) AS cnt, '
+      '(SELECT MAX(at) FROM entries e WHERE e.party = p.name) AS last '
+      'FROM parties p',
     );
-    return rows
-        .map((Map<String, Object?> r) => NameEntry(
-              id: r['id'] as int,
-              name: r['name'] as String,
-              count: (r['cnt'] as num).toInt(),
-            ))
-        .toList();
+    final List<PartyRow> list = rows.map((Map<String, Object?> r) {
+      final Object? last = r['last'];
+      return PartyRow(
+        name: r['name'] as String,
+        phone: r['phone'] as String?,
+        count: ((r['cnt'] as num?) ?? 0).toInt(),
+        lastAt: last is num ? DateTime.fromMillisecondsSinceEpoch(last.toInt()) : null,
+      );
+    }).toList();
+    list.sort((PartyRow a, PartyRow b) {
+      final int la = a.lastAt?.millisecondsSinceEpoch ?? 0;
+      final int lb = b.lastAt?.millisecondsSinceEpoch ?? 0;
+      return lb.compareTo(la);
+    });
+    return list;
   }
 
-  /// اقتراحات الأسماء: عند الحقل الفارغ تُرجع آخر الأسماء المستخدمة في هذا القسم.
-  Future<List<String>> suggestNames(String query, String category, {int limit = 8}) async {
+  /// اقتراحات أسماء: عند الحقل الفارغ آخر الأسماء المستعملة (لنفس نوع العملية أولاً).
+  Future<List<String>> suggestParties(String query, {EntryType? type, int limit = 8}) async {
     final Database d = await db;
     final String q = normalizeName(query).replaceAll('%', '').replaceAll('_', '');
     if (q.isEmpty) {
       final List<Map<String, Object?>> rows = await d.rawQuery(
-        'SELECT name FROM payments WHERE category = ? '
-        'GROUP BY name ORDER BY MAX(paid_at) DESC LIMIT ?',
-        <Object?>[category, limit],
+        'SELECT party, MAX(CASE WHEN type = ? THEN at + 100000000000000 ELSE at END) AS score '
+        'FROM entries WHERE party IS NOT NULL AND length(party) > 0 '
+        'GROUP BY party ORDER BY score DESC LIMIT ?',
+        <Object?>[type?.key ?? '', limit],
       );
-      return rows.map((Map<String, Object?> r) => r['name'] as String).toList();
+      return rows.map((Map<String, Object?> r) => r['party'] as String).toList();
     }
     final List<Map<String, Object?>> rows = await d.rawQuery(
-      'SELECT n.name AS name, '
-      '(SELECT COUNT(*) FROM payments p WHERE p.name = n.name AND p.category = ?) AS c '
-      'FROM names n WHERE n.norm LIKE ? '
-      'ORDER BY (CASE WHEN n.norm LIKE ? THEN 0 ELSE 1 END), c DESC, n.name LIMIT ?',
-      <Object?>[category, '%$q%', '$q%', limit],
-    );
-    return rows.map((Map<String, Object?> r) => r['name'] as String).toList();
-  }
-
-  /// إعادة تسمية اسم (وتحديث كل دفعاته). إن كان الاسم الجديد موجوداً يتم الدمج.
-  Future<bool> renameName(int id, String newNameRaw) async {
-    final String newName = cleanName(newNameRaw);
-    if (newName.isEmpty) return false;
-    final Database d = await db;
-    await d.transaction<void>((Transaction txn) async {
-      final List<Map<String, Object?>> cur =
-          await txn.query('names', where: 'id = ?', whereArgs: <Object?>[id], limit: 1);
-      if (cur.isEmpty) return;
-      final String oldName = cur.first['name'] as String;
-      final String key = normalizeName(newName);
-      final List<Map<String, Object?>> clash = await txn.query(
-        'names',
-        where: 'norm = ? AND id <> ?',
-        whereArgs: <Object?>[key, id],
-        limit: 1,
-      );
-      if (clash.isNotEmpty) {
-        final String targetName = clash.first['name'] as String;
-        await txn.update(
-          'payments',
-          <String, Object?>{'name': targetName},
-          where: 'name = ?',
-          whereArgs: <Object?>[oldName],
-        );
-        await txn.update(
-          'sales',
-          <String, Object?>{'customer': targetName},
-          where: 'customer = ?',
-          whereArgs: <Object?>[oldName],
-        );
-        await txn.delete('names', where: 'id = ?', whereArgs: <Object?>[id]);
-      } else {
-        await txn.update(
-          'names',
-          <String, Object?>{'name': newName, 'norm': key},
-          where: 'id = ?',
-          whereArgs: <Object?>[id],
-        );
-        await txn.update(
-          'payments',
-          <String, Object?>{'name': newName},
-          where: 'name = ?',
-          whereArgs: <Object?>[oldName],
-        );
-        await txn.update(
-          'sales',
-          <String, Object?>{'customer': newName},
-          where: 'customer = ?',
-          whereArgs: <Object?>[oldName],
-        );
-      }
-    });
-    return true;
-  }
-
-  /// حذف الاسم من قائمة الأسماء فقط (دفعاته القديمة تبقى في السجل).
-  Future<void> deleteName(int id) async {
-    final Database d = await db;
-    await d.delete('names', where: 'id = ?', whereArgs: <Object?>[id]);
-  }
-
-  // ------------------------------------------------------------------ الدفعات
-
-  Future<int> insertPayment(Payment pay) async {
-    final Database d = await db;
-    return d.transaction<int>((Transaction txn) async {
-      final String name = await _resolveName(txn, pay.name);
-      final Map<String, Object?> map = pay.toMap();
-      map.remove('id');
-      map['name'] = name;
-      map['created_at'] = DateTime.now().millisecondsSinceEpoch;
-      return txn.insert('payments', map);
-    });
-  }
-
-  Future<void> updatePayment(Payment pay) async {
-    final int? id = pay.id;
-    if (id == null) return;
-    final Database d = await db;
-    await d.transaction<void>((Transaction txn) async {
-      final String name = await _resolveName(txn, pay.name);
-      final Map<String, Object?> map = pay.toMap();
-      map.remove('id');
-      map['name'] = name;
-      await txn.update('payments', map, where: 'id = ?', whereArgs: <Object?>[id]);
-    });
-  }
-
-  Future<void> deletePayment(int id) async {
-    final Database d = await db;
-    await d.delete('payments', where: 'id = ?', whereArgs: <Object?>[id]);
-  }
-
-  /// الدفعات بين تاريخين (من وإلى - الأخير غير شامل)، الأحدث أولاً.
-  Future<List<Payment>> paymentsBetween(DateTime from, DateTime toExclusive) async {
-    final Database d = await db;
-    final List<Map<String, Object?>> rows = await d.query(
-      'payments',
-      where: 'paid_at >= ? AND paid_at < ?',
-      whereArgs: <Object?>[from.millisecondsSinceEpoch, toExclusive.millisecondsSinceEpoch],
-      orderBy: 'paid_at DESC, id DESC',
-    );
-    return rows.map(Payment.fromMap).toList();
-  }
-
-  Future<List<Payment>> recentPayments(int limit) async {
-    final Database d = await db;
-    final List<Map<String, Object?>> rows = await d.query(
-      'payments',
-      orderBy: 'paid_at DESC, id DESC',
-      limit: limit,
-    );
-    return rows.map(Payment.fromMap).toList();
-  }
-
-  // ------------------------------------------------------------------ المبيعات
-
-  Future<int> insertSale(Sale sale) async {
-    final Database d = await db;
-    return d.transaction<int>((Transaction txn) async {
-      final String name = await _resolveName(txn, sale.customer);
-      final Map<String, Object?> map = sale.toMap();
-      map.remove('id');
-      map['customer'] = name;
-      map['created_at'] = DateTime.now().millisecondsSinceEpoch;
-      return txn.insert('sales', map);
-    });
-  }
-
-  Future<void> updateSale(Sale sale) async {
-    final int? id = sale.id;
-    if (id == null) return;
-    final Database d = await db;
-    await d.transaction<void>((Transaction txn) async {
-      final String name = await _resolveName(txn, sale.customer);
-      final Map<String, Object?> map = sale.toMap();
-      map.remove('id');
-      map['customer'] = name;
-      await txn.update('sales', map, where: 'id = ?', whereArgs: <Object?>[id]);
-    });
-  }
-
-  Future<void> deleteSale(int id) async {
-    final Database d = await db;
-    await d.delete('sales', where: 'id = ?', whereArgs: <Object?>[id]);
-  }
-
-  /// المبيعات بين تاريخين (الأخير غير شامل)، الأحدث أولاً.
-  Future<List<Sale>> salesBetween(DateTime from, DateTime toExclusive) async {
-    final Database d = await db;
-    final List<Map<String, Object?>> rows = await d.query(
-      'sales',
-      where: 'sold_at >= ? AND sold_at < ?',
-      whereArgs: <Object?>[from.millisecondsSinceEpoch, toExclusive.millisecondsSinceEpoch],
-      orderBy: 'sold_at DESC, id DESC',
-    );
-    return rows.map(Sale.fromMap).toList();
-  }
-
-  /// اقتراحات أسماء الزبائن (عند الحقل الفارغ: آخر الزبائن).
-  Future<List<String>> suggestCustomers(String query, {int limit = 8}) async {
-    final Database d = await db;
-    final String q = normalizeName(query).replaceAll('%', '').replaceAll('_', '');
-    if (q.isEmpty) {
-      final List<Map<String, Object?>> rows = await d.rawQuery(
-        'SELECT customer FROM sales GROUP BY customer ORDER BY MAX(sold_at) DESC LIMIT ?',
-        <Object?>[limit],
-      );
-      return rows.map((Map<String, Object?> r) => r['customer'] as String).toList();
-    }
-    final List<Map<String, Object?>> rows = await d.rawQuery(
-      'SELECT n.name AS name, '
-      '(SELECT COUNT(*) FROM sales s WHERE s.customer = n.name) AS c '
-      'FROM names n WHERE n.norm LIKE ? '
-      'ORDER BY (CASE WHEN n.norm LIKE ? THEN 0 ELSE 1 END), c DESC, n.name LIMIT ?',
+      'SELECT p.name AS name, (SELECT COUNT(*) FROM entries e WHERE e.party = p.name) AS c '
+      'FROM parties p WHERE p.norm LIKE ? '
+      'ORDER BY (CASE WHEN p.norm LIKE ? THEN 0 ELSE 1 END), c DESC, p.name LIMIT ?',
       <Object?>['%$q%', '$q%', limit],
     );
     return rows.map((Map<String, Object?> r) => r['name'] as String).toList();
   }
 
-  /// مجموع القطع المباعة لكل نوع (لكل الفترات) - لحساب المخزون.
-  Future<Map<String, int>> soldPiecesAll() async {
+  /// كل الأسماء (لفهم الجمل الصوتية).
+  Future<List<String>> partyNames() async {
     final Database d = await db;
-    final List<Map<String, Object?>> rows =
-        await d.rawQuery('SELECT product, SUM(pieces) AS q FROM sales GROUP BY product');
-    return <String, int>{
-      for (final Map<String, Object?> r in rows) r['product'] as String: ((r['q'] as num?) ?? 0).toInt(),
-    };
+    final List<Map<String, Object?>> rows = await d.query('parties', columns: <String>['name']);
+    return rows.map((Map<String, Object?> r) => r['name'] as String).toList();
   }
 
-  // ------------------------------------------------------------------ الإنتاج
-
-  Future<int> insertProduction(ProductionEntry e) async {
+  /// تعديل اسم (إذا كان الاسم الجديد موجوداً يُدمج الحسابان).
+  Future<void> renameParty(String oldName, String newRaw) async {
+    final String newName = cleanName(newRaw);
+    if (newName.isEmpty || newName == oldName) return;
     final Database d = await db;
-    final Map<String, Object?> map = e.toMap();
-    map.remove('id');
-    map['created_at'] = DateTime.now().millisecondsSinceEpoch;
-    return d.insert('production', map);
+    await d.transaction<void>((Transaction txn) async {
+      final String norm = normalizeName(newName);
+      final List<Map<String, Object?>> existing =
+          await txn.query('parties', where: 'norm = ?', whereArgs: <Object?>[norm], limit: 1);
+      if (existing.isNotEmpty && existing.first['name'] != oldName) {
+        final String target = existing.first['name'] as String;
+        await txn.update('entries', <String, Object?>{'party': target},
+            where: 'party = ?', whereArgs: <Object?>[oldName]);
+        await txn.delete('parties', where: 'name = ?', whereArgs: <Object?>[oldName]);
+      } else {
+        await txn.update('parties', <String, Object?>{'name': newName, 'norm': norm},
+            where: 'name = ?', whereArgs: <Object?>[oldName]);
+        await txn.update('entries', <String, Object?>{'party': newName},
+            where: 'party = ?', whereArgs: <Object?>[oldName]);
+      }
+    });
   }
 
-  Future<void> updateProduction(ProductionEntry e) async {
+  Future<void> setPartyPhone(String name, String? phone) async {
+    final Database d = await db;
+    await d.update('parties', <String, Object?>{'phone': phone},
+        where: 'name = ?', whereArgs: <Object?>[name]);
+  }
+
+  /// حذف اسم من القائمة (لا يحذف العمليات).
+  Future<void> deleteParty(String name) async {
+    final Database d = await db;
+    await d.delete('parties', where: 'name = ?', whereArgs: <Object?>[name]);
+  }
+
+  // ---------------------------------------------------------------- العمليات
+
+  Future<int> insertEntry(Entry e) async {
+    final Database d = await db;
+    return d.transaction<int>((Transaction txn) async {
+      final Map<String, Object?> map = e.toMap()..remove('id');
+      final String party = cleanName(e.party ?? '');
+      map['party'] = party.isEmpty ? null : await _resolveParty(txn, party);
+      map['created_at'] = DateTime.now().millisecondsSinceEpoch;
+      return txn.insert('entries', map);
+    });
+  }
+
+  Future<void> updateEntry(Entry e) async {
     final int? id = e.id;
     if (id == null) return;
     final Database d = await db;
-    final Map<String, Object?> map = e.toMap();
-    map.remove('id');
-    await d.update('production', map, where: 'id = ?', whereArgs: <Object?>[id]);
+    await d.transaction<void>((Transaction txn) async {
+      final Map<String, Object?> map = e.toMap()..remove('id');
+      final String party = cleanName(e.party ?? '');
+      map['party'] = party.isEmpty ? null : await _resolveParty(txn, party);
+      await txn.update('entries', map, where: 'id = ?', whereArgs: <Object?>[id]);
+    });
   }
 
-  Future<void> deleteProduction(int id) async {
+  Future<void> deleteEntry(int id) async {
     final Database d = await db;
-    await d.delete('production', where: 'id = ?', whereArgs: <Object?>[id]);
+    await d.delete('entries', where: 'id = ?', whereArgs: <Object?>[id]);
   }
 
-  Future<List<ProductionEntry>> productionBetween(DateTime from, DateTime toExclusive) async {
+  Future<Entry?> entryById(int id) async {
+    final Database d = await db;
+    final List<Map<String, Object?>> r =
+        await d.query('entries', where: 'id = ?', whereArgs: <Object?>[id], limit: 1);
+    return r.isEmpty ? null : Entry.fromMap(r.first);
+  }
+
+  /// العمليات بين تاريخين (الأخير غير شامل)، الأحدث أولاً.
+  Future<List<Entry>> entriesBetween(DateTime from, DateTime toExclusive) async {
     final Database d = await db;
     final List<Map<String, Object?>> rows = await d.query(
-      'production',
-      where: 'produced_at >= ? AND produced_at < ?',
+      'entries',
+      where: 'at >= ? AND at < ?',
       whereArgs: <Object?>[from.millisecondsSinceEpoch, toExclusive.millisecondsSinceEpoch],
-      orderBy: 'produced_at DESC, id DESC',
+      orderBy: 'at DESC, id DESC',
     );
-    return rows.map(ProductionEntry.fromMap).toList();
+    return rows.map(Entry.fromMap).toList();
   }
 
-  /// مجموع الإنتاج لكل نوع (لكل الفترات).
-  Future<Map<String, int>> producedAll() async {
+  Future<List<Entry>> allEntries() async {
+    final Database d = await db;
+    final List<Map<String, Object?>> rows = await d.query('entries', orderBy: 'at DESC, id DESC');
+    return rows.map(Entry.fromMap).toList();
+  }
+
+  Future<List<Entry>> recentEntries(int limit) async {
     final Database d = await db;
     final List<Map<String, Object?>> rows =
-        await d.rawQuery('SELECT product, SUM(quantity) AS q FROM production GROUP BY product');
-    return <String, int>{
-      for (final Map<String, Object?> r in rows) r['product'] as String: ((r['q'] as num?) ?? 0).toInt(),
-    };
+        await d.query('entries', orderBy: 'at DESC, id DESC', limit: limit);
+    return rows.map(Entry.fromMap).toList();
   }
 
-  // ------------------------------------------------------ النسخ الاحتياطي
+  Future<List<Entry>> partyEntries(String name) async {
+    final Database d = await db;
+    final List<Map<String, Object?>> rows = await d.query(
+      'entries',
+      where: 'party = ?',
+      whereArgs: <Object?>[name],
+      orderBy: 'at DESC, id DESC',
+    );
+    return rows.map(Entry.fromMap).toList();
+  }
+
+  // ------------------------------------------------------- النسخ الاحتياطي
 
   Future<Map<String, Object?>> exportAll() async {
     final Database d = await db;
-    final List<Map<String, Object?>> pays = await d.query('payments', orderBy: 'id');
-    final List<Map<String, Object?>> names = await d.query('names', orderBy: 'id');
+    final List<Map<String, Object?>> entries = await d.query('entries', orderBy: 'id');
+    final List<Map<String, Object?>> parties = await d.query('parties', orderBy: 'id');
     final List<Map<String, Object?>> settings = await d.query('settings');
-    final List<Map<String, Object?>> sales = await d.query('sales', orderBy: 'id');
-    final List<Map<String, Object?>> production = await d.query('production', orderBy: 'id');
-    final Map<String, Object?> settingsMap = <String, Object?>{};
-    for (final Map<String, Object?> r in settings) {
-      settingsMap[r['k'] as String] = r['v'];
-    }
     return <String, Object?>{
       'app': 'makbas_alsahn',
-      'format': 2,
+      'format': 3,
       'exported_at': DateTime.now().toIso8601String(),
-      'payments': pays
-          .map((Map<String, Object?> r) => <String, Object?>{
-                'category': r['category'],
-                'name': r['name'],
-                'amount': r['amount'],
-                'currency': r['currency'],
-                'details': r['details'],
-                'paid_at': r['paid_at'],
-                'created_at': r['created_at'],
-              })
+      'entries': entries.map((Map<String, Object?> r) => Map<String, Object?>.from(r)..remove('id')).toList(),
+      'parties': parties
+          .map((Map<String, Object?> r) => <String, Object?>{'name': r['name'], 'phone': r['phone']})
           .toList(),
-      'names': names.map((Map<String, Object?> r) => r['name']).toList(),
-      'settings': settingsMap,
-      'sales': sales
-          .map((Map<String, Object?> r) => Map<String, Object?>.from(r)..remove('id'))
-          .toList(),
-      'production': production
-          .map((Map<String, Object?> r) => Map<String, Object?>.from(r)..remove('id'))
-          .toList(),
+      'settings': <String, Object?>{
+        for (final Map<String, Object?> r in settings) r['k'] as String: r['v'],
+      },
     };
   }
 
-  /// يستبدل كل البيانات الحالية بمحتوى النسخة الاحتياطية. يرجع عدد الدفعات المستعادة.
+  /// استعادة نسخة احتياطية (يستبدل كل البيانات). يقبل نسخ التطبيق القديمة أيضاً.
+  /// يعيد عدد العمليات المستعادة.
   Future<int> importAll(Map<String, dynamic> data) async {
     if (data['app'] != 'makbas_alsahn') {
-      throw const FormatException('هذا الملف ليس نسخة احتياطية لتطبيق مكبس الصحن');
+      throw const FormatException('هذا الملف ليس نسخة احتياطية من تطبيق مكبس الصحن');
     }
-    final dynamic pays = data['payments'];
-    if (pays is! List) {
-      throw const FormatException('ملف النسخة الاحتياطية تالف');
-    }
+    final LegacyConversion conv = convertBackup(data);
     final Database d = await db;
-    int count = 0;
     await d.transaction<void>((Transaction txn) async {
-      await txn.delete('payments');
-      await txn.delete('names');
+      await txn.delete('entries');
+      await txn.delete('parties');
       await txn.delete('settings');
-      await txn.delete('sales');
-      await txn.delete('production');
-
       final Batch batch = txn.batch();
-
-      // الاسم المعتمد لكل صيغة موحّدة (حتى لا تتكرر "أحمد" و"احمد" كاسمين).
+      final int now = DateTime.now().millisecondsSinceEpoch;
       final Map<String, String> canon = <String, String>{};
-
-      final dynamic nameList = data['names'];
-      if (nameList is List) {
-        for (final dynamic n in nameList) {
-          if (n is String) {
-            final String clean = cleanName(n);
-            if (clean.isNotEmpty) {
-              canon.putIfAbsent(normalizeName(clean), () => clean);
-            }
-          }
-        }
+      for (final String n in conv.parties) {
+        canon.putIfAbsent(normalizeName(n), () => n);
       }
-
-      for (final dynamic item in pays) {
-        if (item is! Map) continue;
-        final dynamic category = item['category'];
-        final dynamic name = item['name'];
-        final dynamic amount = item['amount'];
-        final dynamic paidAt = item['paid_at'];
-        if (category is! String || name is! String || amount is! num || paidAt is! int) {
-          continue;
+      for (final Entry e in conv.entries) {
+        final Map<String, Object?> map = e.toMap()..remove('id');
+        final String party = cleanName(e.party ?? '');
+        if (party.isNotEmpty) {
+          map['party'] = canon.putIfAbsent(normalizeName(party), () => party);
         }
-        final String clean = cleanName(name);
-        if (clean.isEmpty) continue;
-        final String stored = canon.putIfAbsent(normalizeName(clean), () => clean);
-        final dynamic currency = item['currency'];
-        final dynamic details = item['details'];
-        final dynamic createdAt = item['created_at'];
-        batch.insert('payments', <String, Object?>{
-          'category': category,
-          'name': stored,
-          'amount': amount.toDouble(),
-          'currency': currency is String && AppCurrency.all.contains(currency)
-              ? currency
-              : AppCurrency.syp,
-          'details': details is String ? details : null,
-          'paid_at': paidAt,
-          'created_at': createdAt is int ? createdAt : paidAt,
-        });
-        count++;
+        map['created_at'] = now;
+        batch.insert('entries', map);
       }
-
-      final dynamic salesList = data['sales'];
-      if (salesList is List) {
-        for (final dynamic item in salesList) {
-          if (item is! Map) continue;
-          try {
-            final Sale sale = Sale.fromMap(Map<String, Object?>.from(item));
-            final String clean = cleanName(sale.customer);
-            if (clean.isEmpty) continue;
-            final String stored = canon.putIfAbsent(normalizeName(clean), () => clean);
-            final Map<String, Object?> map = sale.toMap()..remove('id');
-            map['customer'] = stored;
-            final dynamic createdAt = item['created_at'];
-            map['created_at'] = createdAt is int ? createdAt : sale.soldAt.millisecondsSinceEpoch;
-            batch.insert('sales', map);
-          } catch (_) {
-            // تجاهل السجل التالف
-          }
-        }
-      }
-
-      final dynamic prodList = data['production'];
-      if (prodList is List) {
-        for (final dynamic item in prodList) {
-          if (item is! Map) continue;
-          try {
-            final ProductionEntry e = ProductionEntry.fromMap(Map<String, Object?>.from(item));
-            final Map<String, Object?> map = e.toMap()..remove('id');
-            final dynamic createdAt = item['created_at'];
-            map['created_at'] = createdAt is int ? createdAt : e.producedAt.millisecondsSinceEpoch;
-            batch.insert('production', map);
-          } catch (_) {
-            // تجاهل السجل التالف
-          }
-        }
-      }
-
       canon.forEach((String norm, String name) {
-        batch.insert('names', <String, Object?>{'name': name, 'norm': norm});
-      });
-
-      final dynamic settings = data['settings'];
-      if (settings is Map) {
-        settings.forEach((dynamic k, dynamic v) {
-          if (k is String && k.startsWith('sale_') && v is String) {
-            batch.insert(
-              'settings',
-              <String, Object?>{'k': k, 'v': v},
-              conflictAlgorithm: ConflictAlgorithm.replace,
-            );
-          }
+        batch.insert('parties', <String, Object?>{
+          'name': name,
+          'norm': norm,
+          'phone': conv.phones[norm],
+          'created_at': now,
         });
-        final dynamic cur = settings['currency'];
-        if (cur is String && AppCurrency.all.contains(cur)) {
-          batch.insert(
-            'settings',
-            <String, Object?>{'k': 'currency', 'v': cur},
-            conflictAlgorithm: ConflictAlgorithm.replace,
-          );
-        }
-      }
-
+      });
+      conv.settings.forEach((String k, String v) {
+        batch.insert('settings', <String, Object?>{'k': k, 'v': v});
+      });
       await batch.commit(noResult: true);
     });
-    return count;
+    return conv.entries.length;
   }
 }
+
+/// نتيجة قراءة ملف نسخة احتياطية (جديد أو قديم).
+class LegacyConversion {
+  final List<Entry> entries = <Entry>[];
+  final List<String> parties = <String>[];
+  final Map<String, String?> phones = <String, String?>{};
+  final Map<String, String> settings = <String, String>{};
+}
+
+double? _num(Object? v) => v is num ? v.toDouble() : (v is String ? double.tryParse(v) : null);
+int? _int(Object? v) => v is num ? v.toInt() : (v is String ? int.tryParse(v) : null);
+String? _str(Object? v) => v is String ? v : null;
+
+/// يحوّل أي نسخة احتياطية (الإصدارات 1 و2 القديمة، أو 3 الجديدة) إلى عمليات السجل الموحّد.
+LegacyConversion convertBackup(Map<dynamic, dynamic> data) {
+  final LegacyConversion out = LegacyConversion();
+  final int format = _int(data['format']) ?? 1;
+
+  // الإعدادات
+  final Object? settings = data['settings'];
+  if (settings is Map) {
+    settings.forEach((dynamic k, dynamic v) {
+      if (k is String && v != null) out.settings[k] = v.toString();
+    });
+  }
+
+  if (format >= 3) {
+    final Object? list = data['entries'];
+    if (list is List) {
+      for (final Object? item in list) {
+        if (item is! Map) continue;
+        try {
+          out.entries.add(Entry.fromMap(Map<String, Object?>.from(item)));
+        } catch (_) {
+          // تجاهل السجل التالف
+        }
+      }
+    }
+    final Object? ps = data['parties'];
+    if (ps is List) {
+      for (final Object? item in ps) {
+        if (item is Map) {
+          final String? n = _str(item['name']);
+          if (n != null && cleanName(n).isNotEmpty) {
+            out.parties.add(cleanName(n));
+            out.phones[normalizeName(n)] = _str(item['phone']);
+          }
+        } else if (item is String && cleanName(item).isNotEmpty) {
+          out.parties.add(cleanName(item));
+        }
+      }
+    }
+    return out;
+  }
+
+  // ---- الصيغ القديمة (1 و 2)
+  final Object? names = data['names'];
+  if (names is List) {
+    for (final Object? n in names) {
+      if (n is String && cleanName(n).isNotEmpty) out.parties.add(cleanName(n));
+    }
+  }
+
+  final Object? pays = data['payments'];
+  if (pays is List) {
+    for (final Object? item in pays) {
+      if (item is! Map) continue;
+      final String? name = _str(item['name']);
+      final double? amount = _num(item['amount']);
+      final int? at = _int(item['paid_at']);
+      if (name == null || amount == null || at == null) continue;
+      out.entries.add(Entry(
+        type: EntryType.pay,
+        party: cleanName(name),
+        category: _str(item['category']) ?? ExpenseCategory.other.key,
+        amount: amount,
+        currency: _validCurrency(_str(item['currency'])),
+        details: _str(item['details']),
+        settles: false,
+        at: DateTime.fromMillisecondsSinceEpoch(at),
+      ));
+    }
+  }
+
+  final Object? sales = data['sales'];
+  if (sales is List) {
+    for (final Object? item in sales) {
+      if (item is! Map) continue;
+      final String? customer = _str(item['customer']);
+      final double? pieces = _num(item['pieces']);
+      final double? price = _num(item['unit_price']);
+      final int? at = _int(item['sold_at']);
+      if (customer == null || pieces == null || price == null || at == null) continue;
+      final int trips = _int(item['trips']) ?? 0;
+      final double fee = _num(item['trip_fee']) ?? 0;
+      final String payer = _str(item['transport_payer']) ?? TransportPayer.plant;
+      final Entry draft = Entry(
+        type: EntryType.sale,
+        party: cleanName(customer),
+        product: _str(item['product']) ?? BlockProduct.b12.key,
+        currency: _validCurrency(_str(item['currency'])),
+        quantity: pieces,
+        unitPrice: price,
+        unitCost: _num(item['unit_cost']) ?? 0,
+        truckCapacity: _int(item['truck_capacity']),
+        tripFee: fee,
+        trips: trips,
+        transportPayer: payer,
+        details: _str(item['notes']),
+        at: DateTime.fromMillisecondsSinceEpoch(at),
+      );
+      // في الإصدار القديم كانت كل بيعة مقبوضة بالكامل.
+      out.entries.add(Entry(
+        type: EntryType.sale,
+        party: draft.party,
+        product: draft.product,
+        amount: draft.saleTotal,
+        currency: draft.currency,
+        quantity: draft.quantity,
+        unitPrice: draft.unitPrice,
+        unitCost: draft.unitCost,
+        truckCapacity: draft.truckCapacity,
+        tripFee: draft.tripFee,
+        trips: draft.trips,
+        transportPayer: draft.transportPayer,
+        paid: draft.saleTotal,
+        details: draft.details,
+        at: draft.at,
+      ));
+      out.parties.add(cleanName(customer));
+    }
+  }
+
+  final Object? prod = data['production'];
+  if (prod is List) {
+    for (final Object? item in prod) {
+      if (item is! Map) continue;
+      final double? q = _num(item['quantity']);
+      final int? at = _int(item['produced_at']);
+      if (q == null || at == null) continue;
+      out.entries.add(Entry(
+        type: EntryType.production,
+        product: _str(item['product']) ?? BlockProduct.b12.key,
+        quantity: q,
+        currency: AppCurrency.syp,
+        details: _str(item['notes']),
+        at: DateTime.fromMillisecondsSinceEpoch(at),
+      ));
+    }
+  }
+
+  for (final Entry e in out.entries) {
+    final String n = cleanName(e.party ?? '');
+    if (n.isNotEmpty) out.parties.add(n);
+  }
+  return out;
+}
+
+String _validCurrency(String? c) => AppCurrency.all.contains(c) ? c! : AppCurrency.syp;
+
+/// هل يطابق الاسم نص البحث؟ (يستخدم في البحث داخل التطبيق)
+bool partyMatches(String name, String query) => arContains(name, query);

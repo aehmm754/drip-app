@@ -19,6 +19,26 @@ MANIFEST="android/app/src/main/AndroidManifest.xml"
 sed -i.bak 's|android:label="[^"]*"|android:label="مكبس الصحن"|' "$MANIFEST"
 rm -f "$MANIFEST.bak"
 
+# صلاحيات التسجيل بالصوت + السماح بالوصول لخدمة التعرف على الكلام (أندرويد 11+)
+python3 - "$MANIFEST" <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p, encoding="utf-8").read()
+for perm in ("android.permission.RECORD_AUDIO", "android.permission.INTERNET"):
+    if perm not in s:
+        s = s.replace("<application", '<uses-permission android:name="%s"/>\n    <application' % perm, 1)
+intent = ('<intent>\n            <action android:name="android.speech.RecognitionService" />\n'
+          '        </intent>')
+if "android.speech.RecognitionService" not in s:
+    if "<queries>" in s:
+        s = s.replace("<queries>", "<queries>\n        " + intent, 1)
+    else:
+        s = s.replace("</manifest>", "    <queries>\n        " + intent + "\n    </queries>\n</manifest>", 1)
+open(p, "w", encoding="utf-8").write(s)
+PY
+echo ">> AndroidManifest:"
+cat "$MANIFEST"
+
 mkdir -p android/app/src/main/res
 cp -r android_res/* android/app/src/main/res/
 

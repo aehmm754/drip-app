@@ -42,6 +42,9 @@ jobs:
 
       - run: flutter pub get
 
+      - name: Install sqlite (for tests)
+        run: sudo apt-get install -y -q libsqlite3-dev >/dev/null 2>&1 || true
+
       - name: Analyze (informational)
         run: mkdir -p ci_logs && flutter analyze --no-fatal-infos --no-fatal-warnings 2>&1 | tee ci_logs/analyze.log
         continue-on-error: true
@@ -51,10 +54,18 @@ jobs:
         continue-on-error: true
 
       - name: Screenshots + sample PDF (informational)
-        run: |
-          sudo apt-get install -y -q libsqlite3-dev >/dev/null 2>&1 || true
-          flutter test test/screenshots_test.dart 2>&1 | tee ci_logs/screenshots.log
+        run: flutter test test/screenshots_test.dart 2>&1 | tee ci_logs/screenshots.log
         continue-on-error: true
+
+      - name: Save early logs (analyze + tests)
+        if: always()
+        run: |
+          mkdir -p /tmp/early && cp -r ci_logs/. /tmp/early/ 2>/dev/null || true
+          cd /tmp/early
+          git init -q -b makbas-ci-logs
+          git -c user.name=ci -c user.email=ci@local add -A
+          git -c user.name=ci -c user.email=ci@local commit -qm "early logs run ${{ github.run_number }}" || exit 0
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" makbas-ci-logs
 
       - name: Build release APK
         run: |

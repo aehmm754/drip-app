@@ -150,3 +150,40 @@ String kWeekdayName(DateTime d) {
   const List<String> names = <String>['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد'];
   return names[d.weekday - 1];
 }
+
+/// بداية اليوم (منتصف الليل).
+DateTime dayStart(DateTime d) => DateTime(d.year, d.month, d.day);
+
+/// عنوان يوم في السجل: «اليوم»، «مبارح»، أو «الأحد 28 كانون الأول».
+String dayTitle(DateTime d, {DateTime? now}) {
+  final DateTime today = dayStart(now ?? DateTime.now());
+  final DateTime day = dayStart(d);
+  final int diff = today.difference(day).inDays;
+  if (diff == 0) return 'اليوم';
+  if (diff == 1) return 'مبارح';
+  final String base = '${kWeekdayName(d)} ${d.day} ${kMonthNames[d.month - 1]}';
+  return d.year == today.year ? base : '$base ${d.year}';
+}
+
+/// كمية بدون كسور زائدة: 1,200
+String formatQty(double q) => formatNumber(q);
+
+/// المبلغ مع العملة بدون إشارة سالبة.
+String formatMoneyAbs(double value, String currency) => formatMoney(value.abs(), currency);
+
+/// يجمع خريطتين من المجاميع حسب العملة.
+Map<String, double> sumMaps(Map<String, double> a, Map<String, double> b) {
+  final Map<String, double> r = Map<String, double>.from(a);
+  b.forEach((String c, double v) => r[c] = (r[c] ?? 0) + v);
+  return r;
+}
+
+/// يطرح خريطة من خريطة حسب العملة.
+Map<String, double> subtractMaps(Map<String, double> a, Map<String, double> b) {
+  final Map<String, double> r = Map<String, double>.from(a);
+  b.forEach((String c, double v) => r[c] = (r[c] ?? 0) - v);
+  return r;
+}
+
+/// هل كل القيم صفر تقريباً؟
+bool isZeroMap(Map<String, double> m) => m.values.every((double v) => v.abs() < 0.005);

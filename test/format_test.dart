@@ -1,7 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:makbas_alsahn/utils/format.dart';
-import 'package:makbas_alsahn/utils/number_input_formatter.dart';
+import 'package:makbas_alsahn/core/arabic.dart';
+import 'package:makbas_alsahn/core/format.dart';
+import 'package:makbas_alsahn/core/number_input_formatter.dart';
 
 void main() {
   test('formatNumber يضيف فواصل الآلاف', () {
@@ -44,5 +45,24 @@ void main() {
       <String>['1,500,000 ل.س', '250 \$'],
     );
     expect(moneyLines(<String, double>{}, 'USD'), <String>['0 \$']);
+  });
+
+  test('arNorm يوحّد الكتابة', () {
+    expect(arNorm('أبو خالد'), arNorm('ابو خالد'));
+    expect(arNorm('شمينتو'), arNorm('شَمينتو'));
+    expect(arNorm('مية'), arNorm('ميه'));
+    expect(arNorm('١٢٣'), '123');
+  });
+
+  test('dayTitle: اليوم / مبارح', () {
+    final DateTime now = DateTime(2026, 12, 30, 15);
+    expect(dayTitle(DateTime(2026, 12, 30, 8), now: now), 'اليوم');
+    expect(dayTitle(DateTime(2026, 12, 29, 8), now: now), 'مبارح');
+  });
+
+  test('parseAmount يقرأ الفواصل والأرقام العربية', () {
+    expect(parseAmount('1,500,000'), 1500000);
+    expect(parseAmount('١٥٠٠'), 1500);
+    expect(parseAmount(''), isNull);
   });
 }

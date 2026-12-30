@@ -1,15 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
-import 'screens/home_screen.dart';
-import 'screens/production_screen.dart';
-import 'screens/report_screen.dart';
-import 'screens/sales_screen.dart';
-import 'screens/settings_screen.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
+import 'ui/accounts_screen.dart';
+import 'ui/home_screen.dart';
+import 'ui/ledger_screen.dart';
 
-/// التطبيق: عربي بالكامل واتجاه من اليمين لليسار (RTL).
+/// التطبيق: عربي بالكامل (من اليمين لليسار).
 class MakbasApp extends StatelessWidget {
   const MakbasApp({super.key, required this.controller});
 
@@ -36,7 +34,7 @@ class MakbasApp extends StatelessWidget {
   }
 }
 
-/// الهيكل الرئيسي: شريط تنقل سفلي بثلاث تبويبات.
+/// ثلاث تبويبات فقط: الرئيسية، السجل، الحسابات.
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
 
@@ -46,138 +44,53 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   int _index = 0;
+  final GlobalKey<LedgerScreenState> _ledgerKey = GlobalKey<LedgerScreenState>();
+
+  void _go(int i) => setState(() => _index = i);
 
   @override
   Widget build(BuildContext context) {
     return PopScope(
       canPop: _index == 0,
       onPopInvokedWithResult: (bool didPop, Object? result) {
-        if (!didPop) {
-          setState(() => _index = 0);
-        }
+        if (!didPop) _go(0);
       },
       child: Scaffold(
         body: IndexedStack(
           index: _index,
           children: <Widget>[
             HomeScreen(
-              onOpenReport: () => setState(() => _index = 3),
-              onOpenSales: () => setState(() => _index = 1),
-              onOpenProduction: () => setState(() => _index = 2),
+              onOpenLedger: () => _go(1),
+              onOpenAccounts: () => _go(2),
+              onSearch: () {
+                _go(1);
+                _ledgerKey.currentState?.focusSearch();
+              },
             ),
-            const SalesScreen(),
-            const ProductionScreen(),
-            const ReportScreen(),
-            const SettingsScreen(),
+            LedgerScreen(key: _ledgerKey),
+            const AccountsScreen(),
           ],
         ),
-        bottomNavigationBar: _BottomBar(
-          index: _index,
-          onSelect: (int i) => setState(() => _index = i),
-        ),
-      ),
-    );
-  }
-}
-
-/// شريط تنقل سفلي كحلي مع تبويب نشط برتقالي.
-class _BottomBar extends StatelessWidget {
-  const _BottomBar({required this.index, required this.onSelect});
-
-  final int index;
-  final ValueChanged<int> onSelect;
-
-  static const List<(IconData, IconData, String)> _items = <(IconData, IconData, String)>[
-    (Icons.home_outlined, Icons.home_rounded, 'الرئيسية'),
-    (Icons.point_of_sale_outlined, Icons.point_of_sale, 'المبيعات'),
-    (Icons.factory_outlined, Icons.factory, 'الإنتاج'),
-    (Icons.receipt_long_outlined, Icons.receipt_long, 'المصاريف'),
-    (Icons.settings_outlined, Icons.settings, 'الإعدادات'),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final double bottom = MediaQuery.of(context).padding.bottom;
-    return Container(
-      padding: EdgeInsets.fromLTRB(4, 8, 4, 8 + bottom),
-      decoration: const BoxDecoration(
-        color: AppColors.navyDark,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        boxShadow: <BoxShadow>[
-          BoxShadow(color: Color(0x401B3556), blurRadius: 18, offset: Offset(0, -4)),
-        ],
-      ),
-      child: Row(
-        children: <Widget>[
-          for (int i = 0; i < _items.length; i++)
-            Expanded(
-              child: _BarItem(
-                icon: index == i ? _items[i].$2 : _items[i].$1,
-                label: _items[i].$3,
-                selected: index == i,
-                onTap: () => onSelect(i),
-              ),
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: _index,
+          onDestinationSelected: _go,
+          destinations: const <NavigationDestination>[
+            NavigationDestination(
+              icon: Icon(Icons.home_outlined),
+              selectedIcon: Icon(Icons.home_rounded),
+              label: 'الرئيسية',
             ),
-        ],
-      ),
-    );
-  }
-}
-
-class _BarItem extends StatelessWidget {
-  const _BarItem({
-    required this.icon,
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: label,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                curve: Curves.easeOut,
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                decoration: BoxDecoration(
-                  color: selected ? AppColors.orange : Colors.transparent,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Icon(
-                  icon,
-                  size: 26,
-                  color: selected ? AppColors.navyDark : Colors.white70,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  color: selected ? AppColors.orange : Colors.white70,
-                ),
-              ),
-            ],
-          ),
+            NavigationDestination(
+              icon: Icon(Icons.receipt_long_outlined),
+              selectedIcon: Icon(Icons.receipt_long_rounded),
+              label: 'السجل',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.people_alt_outlined),
+              selectedIcon: Icon(Icons.people_alt_rounded),
+              label: 'الحسابات',
+            ),
+          ],
         ),
       ),
     );

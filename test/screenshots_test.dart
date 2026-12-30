@@ -1,9 +1,10 @@
-// يولّد لقطات شاشة وملف PDF تجريبي للمراجعة (يُشغَّل في GitHub Actions).
+// يولّد لقطات شاشة وملفات PDF تجريبية للمراجعة (يُشغَّل في GitHub Actions).
 // التشغيل: flutter test test/screenshots_test.dart
 @Tags(<String>['screenshots'])
 library;
 
 import 'dart:io';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -12,23 +13,21 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:makbas_alsahn/app.dart';
+import 'package:makbas_alsahn/core/format.dart';
 import 'package:makbas_alsahn/data/database.dart';
-import 'package:makbas_alsahn/models/category.dart';
-import 'package:makbas_alsahn/models/payment.dart';
-import 'package:makbas_alsahn/models/production.dart';
-import 'package:makbas_alsahn/models/sale.dart';
-import 'package:makbas_alsahn/screens/add_payment_screen.dart';
-import 'package:makbas_alsahn/screens/production_screen.dart';
-import 'package:makbas_alsahn/screens/sale_form_screen.dart';
-import 'package:makbas_alsahn/screens/sales_screen.dart';
-import 'package:makbas_alsahn/screens/report_screen.dart';
-import 'package:makbas_alsahn/screens/settings_screen.dart';
+import 'package:makbas_alsahn/data/ledger.dart';
+import 'package:makbas_alsahn/data/models.dart';
+import 'package:makbas_alsahn/export/reports.dart';
+import 'package:makbas_alsahn/export/texts.dart';
 import 'package:makbas_alsahn/state/app_state.dart';
 import 'package:makbas_alsahn/theme.dart';
-import 'package:makbas_alsahn/utils/format.dart';
-import 'package:makbas_alsahn/utils/report_export.dart';
-import 'package:makbas_alsahn/utils/report_pdf.dart';
-import 'package:makbas_alsahn/utils/sales_summary.dart';
+import 'package:makbas_alsahn/ui/accounts_screen.dart';
+import 'package:makbas_alsahn/ui/entry_form.dart';
+import 'package:makbas_alsahn/ui/ledger_screen.dart';
+import 'package:makbas_alsahn/ui/party_screen.dart';
+import 'package:makbas_alsahn/ui/settings_screen.dart';
+import 'package:makbas_alsahn/ui/voice_sheet.dart';
+import 'package:makbas_alsahn/voice/command_parser.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 const String outDir = 'ci_logs/shots';
@@ -52,34 +51,42 @@ Future<void> _loadFonts() async {
 
 Future<void> _seed(AppDatabase db) async {
   final DateTime now = DateTime.now();
-  DateTime d(int day, int h, int m) => DateTime(now.year, now.month, day.clamp(1, 28), h, m);
-  final List<Payment> list = <Payment>[
-    Payment(category: 'gravel', name: 'أبو خالد السائق', amount: 1500000, currency: AppCurrency.syp, details: 'نقلة بحص فولية 12 متر', paidAt: d(2, 9, 30)),
-    Payment(category: 'gravel', name: 'أبو خالد السائق', amount: 1450000, currency: AppCurrency.syp, details: 'نقلة بحص عدسية', paidAt: d(9, 11, 5)),
-    Payment(category: 'cement', name: 'معمل عدرا', amount: 4200000, currency: AppCurrency.syp, details: '100 كيس شمينتو بورتلاندي، تسليم أرض المكبس', paidAt: d(4, 13, 15)),
-    Payment(category: 'cement', name: 'محمد الحلبي', amount: 350, currency: AppCurrency.usd, details: '40 كيس', paidAt: d(12, 10, 0)),
-    Payment(category: 'labor', name: 'أحمد', amount: 250000, currency: AppCurrency.syp, details: 'يومية 5 أيام', paidAt: d(6, 17, 0)),
-    Payment(category: 'labor', name: 'سامر', amount: 250000, currency: AppCurrency.syp, details: 'يومية 5 أيام', paidAt: d(6, 17, 10)),
-    Payment(category: 'labor', name: 'أحمد', amount: 300000, currency: AppCurrency.syp, details: 'يومية 6 أيام مع ساعات إضافية يوم الجمعة', paidAt: d(13, 17, 0)),
-    Payment(category: 'diesel', name: 'محطة الكسوة', amount: 900000, currency: AppCurrency.syp, details: '200 ليتر للمولدة والمكبس', paidAt: d(8, 8, 45)),
+  DateTime d(int daysAgo, int h, int m) {
+    final DateTime x = now.subtract(Duration(days: daysAgo));
+    return DateTime(x.year, x.month, x.day, h, m);
+  }
+
+  const String syp = AppCurrency.syp;
+  final List<Entry> list = <Entry>[
+    Entry(type: EntryType.goods, party: 'أبو خالد', category: 'gravel', amount: 1500000, paid: 0, quantity: 1, unit: 'نقلة', details: 'بحص فولية', currency: syp, at: d(12, 9, 30)),
+    Entry(type: EntryType.goods, party: 'أبو خالد', category: 'gravel', amount: 1450000, paid: 0, quantity: 1, unit: 'نقلة', details: 'بحص عدسية', currency: syp, at: d(8, 11, 5)),
+    Entry(type: EntryType.pay, party: 'أبو خالد', category: 'gravel', amount: 2000000, settles: true, currency: syp, at: d(5, 13, 0)),
+    Entry(type: EntryType.goods, party: 'معمل عدرا', category: 'cement', amount: 4200000, paid: 4200000, quantity: 100, unit: 'كيس', details: 'شمينتو بورتلاندي', currency: syp, at: d(10, 13, 15)),
+    Entry(type: EntryType.goods, party: 'محمد الحلبي', category: 'cement', amount: 350, paid: 200, quantity: 40, unit: 'كيس', currency: AppCurrency.usd, at: d(7, 10, 0)),
+    Entry(type: EntryType.pay, party: 'أحمد', category: 'labor', amount: 250000, details: 'يومية 5 أيام', currency: syp, at: d(9, 17, 0)),
+    Entry(type: EntryType.pay, party: 'سامر', category: 'labor', amount: 250000, details: 'يومية 5 أيام', currency: syp, at: d(9, 17, 10)),
+    Entry(type: EntryType.pay, party: 'أحمد', category: 'labor', amount: 300000, details: 'يومية 6 أيام مع ساعات إضافية', currency: syp, at: d(2, 17, 0)),
+    Entry(type: EntryType.goods, party: 'محطة الكسوة', category: 'diesel', amount: 900000, paid: 900000, quantity: 200, unit: 'ليتر', currency: syp, at: d(6, 8, 45)),
+    Entry(type: EntryType.sale, party: 'أبو محمود', product: 'b12', quantity: 1200, unitCost: 2100, unitPrice: 2600, truckCapacity: 600, tripFee: 150000, trips: 2, transportPayer: TransportPayer.customer, paid: 1500000, currency: syp, details: 'تسليم أرض البناء', at: d(11, 10, 30)),
+    Entry(type: EntryType.collect, party: 'أبو محمود', amount: 1000000, settles: true, currency: syp, at: d(3, 12, 0)),
+    Entry(type: EntryType.sale, party: 'المهندس سامي', product: 'b15', quantity: 800, unitCost: 2500, unitPrice: 3100, truckCapacity: 500, tripFee: 150000, trips: 2, transportPayer: TransportPayer.plant, currency: syp, at: d(4, 12, 0)),
+    Entry(type: EntryType.sale, party: 'مقاولات النور', product: 'hourdi', quantity: 400, unitCost: 3000, unitPrice: 3700, paid: 0, currency: syp, at: d(1, 9, 15)),
+    Entry(type: EntryType.sale, product: 'b12', quantity: 150, unitCost: 2100, unitPrice: 2650, currency: syp, at: d(0, 9, 40)),
+    Entry(type: EntryType.pay, party: 'أبو علي', category: 'maintenance', amount: 200000, details: 'تصليح المكبس', currency: syp, at: d(0, 11, 20)),
+    Entry(type: EntryType.collect, party: 'المهندس سامي', amount: 500, settles: false, details: 'إيجار المعدات', currency: AppCurrency.usd, at: d(1, 15, 0)),
   ];
-  for (final Payment p in list) {
-    await db.insertPayment(p);
+  for (int day = 13; day >= 0; day -= 3) {
+    list.add(Entry(type: EntryType.production, product: 'b12', quantity: 900, currency: syp, at: d(day, 18, 0)));
+    list.add(Entry(type: EntryType.production, product: 'b15', quantity: 500, currency: syp, at: d(day, 18, 5)));
   }
-  final List<Sale> sales = <Sale>[
-    Sale(product: 'b12', customer: 'أبو محمود - الكسوة', pieces: 1200, unitCost: 2100, unitPrice: 2600, truckCapacity: 600, tripFee: 150000, trips: 2, transportPayer: TransportPayer.customer, currency: AppCurrency.syp, notes: 'تسليم أرض البناء', soldAt: d(5, 10, 30)),
-    Sale(product: 'b15', customer: 'المهندس سامي', pieces: 800, unitCost: 2500, unitPrice: 3100, truckCapacity: 500, tripFee: 150000, trips: 2, transportPayer: TransportPayer.plant, currency: AppCurrency.syp, soldAt: d(7, 12, 0)),
-    Sale(product: 'hourdi', customer: 'أبو محمود - الكسوة', pieces: 400, unitCost: 3000, unitPrice: 3700, currency: AppCurrency.syp, soldAt: d(11, 9, 15)),
-    Sale(product: 'b12', customer: 'مقاولات النور', pieces: 2000, unitCost: 2100, unitPrice: 2550, truckCapacity: 600, tripFee: 140000, trips: 4, transportPayer: TransportPayer.plant, currency: AppCurrency.syp, soldAt: d(14, 16, 45)),
-  ];
-  for (final Sale s in sales) {
-    await db.insertSale(s);
+  list.add(Entry(type: EntryType.production, product: 'hourdi', quantity: 1200, details: 'إنتاج أسبوع', currency: syp, at: d(6, 18, 0)));
+  for (final Entry e in list) {
+    await db.insertEntry(e);
   }
-  for (int day = 1; day <= 14; day += 3) {
-    await db.insertProduction(ProductionEntry(product: 'b12', quantity: 900, producedAt: d(day, 12, 0)));
-    await db.insertProduction(ProductionEntry(product: 'b15', quantity: 500, producedAt: d(day, 12, 0)));
-  }
-  await db.insertProduction(ProductionEntry(product: 'hourdi', quantity: 1200, notes: 'إنتاج أسبوع', producedAt: d(10, 12, 0)));
+  await db.setSetting('sale_price_b12', '2600');
+  await db.setSetting('sale_cost_b12', '2100');
+  await db.setSetting('sale_truck_b12', '600');
+  await db.setSetting('sale_trip_fee', '150000');
 }
 
 Widget _harness(AppController c, Widget home) {
@@ -101,7 +108,7 @@ Widget _harness(AppController c, Widget home) {
 }
 
 Future<void> _settle(WidgetTester tester) async {
-  for (int i = 0; i < 4; i++) {
+  for (int i = 0; i < 5; i++) {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 250)));
     await tester.pump(const Duration(milliseconds: 300));
   }
@@ -120,6 +127,7 @@ Future<void> _shot(WidgetTester tester, GlobalKey key, String name) async {
 
 void main() {
   late AppController controller;
+  late List<String> names;
 
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -131,6 +139,7 @@ void main() {
     controller = AppController(AppDatabase.instance);
     await controller.init();
     await _seed(AppDatabase.instance);
+    names = await AppDatabase.instance.partyNames();
   });
 
   Future<void> prepare(WidgetTester tester) async {
@@ -139,110 +148,104 @@ void main() {
     await tester.runAsync(_loadFonts);
   }
 
+  Future<void> shoot(WidgetTester tester, Widget home, String name) async {
+    await prepare(tester);
+    final GlobalKey key = GlobalKey();
+    await tester.pumpWidget(RepaintBoundary(key: key, child: _harness(controller, home)));
+    await _shot(tester, key, name);
+  }
+
   testWidgets('home', (WidgetTester tester) async {
     await prepare(tester);
     final GlobalKey key = GlobalKey();
     await tester.pumpWidget(RepaintBoundary(key: key, child: MakbasApp(controller: controller)));
-    await _shot(tester, key, '1_home');
+    await _shot(tester, key, '01_home');
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -900));
+    await _shot(tester, key, '02_home_bottom');
   });
 
-  testWidgets('add payment', (WidgetTester tester) async {
-    await prepare(tester);
-    final GlobalKey key = GlobalKey();
-    await tester.pumpWidget(
-      RepaintBoundary(key: key, child: _harness(controller, const AddPaymentScreen(category: PaymentCategory.gravel))),
+  testWidgets('ledger', (WidgetTester tester) async {
+    await shoot(tester, const LedgerScreen(), '03_ledger');
+  });
+
+  testWidgets('accounts', (WidgetTester tester) async {
+    await shoot(tester, const AccountsScreen(), '04_accounts');
+  });
+
+  testWidgets('party', (WidgetTester tester) async {
+    await shoot(tester, const PartyScreen(name: 'أبو محمود'), '05_party');
+  });
+
+  testWidgets('voice typing', (WidgetTester tester) async {
+    await shoot(
+      tester,
+      const Scaffold(body: SafeArea(child: VoiceSheet(startTyping: true))),
+      '06_voice_typing',
     );
-    await _shot(tester, key, '2_add_payment');
   });
 
-  testWidgets('report', (WidgetTester tester) async {
-    await prepare(tester);
+  testWidgets('voice confirm pay', (WidgetTester tester) async {
+    final EntryDraft draft = CommandParser(knownParties: names).parse('سلمت أبو خالد مليون ونص حق بحص');
+    await shoot(tester, EntryFormScreen(draft: draft), '07_voice_confirm_pay');
+  });
+
+  testWidgets('voice confirm sale', (WidgetTester tester) async {
+    final EntryDraft draft = CommandParser(knownParties: names)
+        .parse('بعت 1200 بلوك 12 لأبو محمود الحبة ب2600 والنقل على الزبون نقلتين كل نقلة 150 ألف وقبضت مليون');
     final GlobalKey key = GlobalKey();
-    await tester.pumpWidget(RepaintBoundary(key: key, child: _harness(controller, const ReportScreen())));
-    await _shot(tester, key, '3_report');
+    await prepare(tester);
+    await tester.pumpWidget(RepaintBoundary(key: key, child: _harness(controller, EntryFormScreen(draft: draft))));
+    await _shot(tester, key, '08_voice_confirm_sale');
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -900));
+    await _shot(tester, key, '09_voice_confirm_sale_bottom');
+  });
+
+  testWidgets('voice confirm goods', (WidgetTester tester) async {
+    final EntryDraft draft = CommandParser(knownParties: names)
+        .parse('استلمت 100 كيس شمينتو من معمل عدرا بقيمة 4 مليون و200 ألف ودفعت مليونين');
+    await shoot(tester, EntryFormScreen(draft: draft), '10_voice_confirm_goods');
+  });
+
+  testWidgets('new goods form', (WidgetTester tester) async {
+    await shoot(tester, const EntryFormScreen(initialType: EntryType.goods), '11_form_goods');
   });
 
   testWidgets('settings', (WidgetTester tester) async {
-    await prepare(tester);
-    final GlobalKey key = GlobalKey();
-    await tester.pumpWidget(RepaintBoundary(key: key, child: _harness(controller, const SettingsScreen())));
-    await _shot(tester, key, '4_names');
+    await shoot(tester, const SettingsScreen(), '12_settings');
   });
 
-  testWidgets('sales', (WidgetTester tester) async {
-    await prepare(tester);
-    final GlobalKey key = GlobalKey();
-    await tester.pumpWidget(RepaintBoundary(key: key, child: _harness(controller, const SalesScreen())));
-    await _shot(tester, key, '5_sales');
-  });
-
-  testWidgets('sale form', (WidgetTester tester) async {
-    await prepare(tester);
-    final GlobalKey key = GlobalKey();
-    await tester.pumpWidget(RepaintBoundary(key: key, child: _harness(controller, const SaleFormScreen())));
-    await _settle(tester);
-    await tester.enterText(find.byType(TextFormField).at(1), '1500');
-    await _shot(tester, key, '6_sale_form');
-    await tester.drag(find.byType(ListView).first, const Offset(0, -700));
-    await _shot(tester, key, '7_sale_form_bottom');
-  });
-
-  testWidgets('production', (WidgetTester tester) async {
-    await prepare(tester);
-    final GlobalKey key = GlobalKey();
-    await tester.pumpWidget(RepaintBoundary(key: key, child: _harness(controller, const ProductionScreen())));
-    await _shot(tester, key, '8_production');
-  });
-
-  testWidgets('sales pdf', (WidgetTester tester) async {
+  testWidgets('pdfs', (WidgetTester tester) async {
     await prepare(tester);
     await tester.pumpWidget(_harness(controller, const SizedBox()));
     await tester.runAsync(() async {
+      final AppDatabase db = AppDatabase.instance;
+      final List<Entry> all = await db.allEntries();
       final DateTime now = DateTime.now();
-      final DateTime from = DateTime(now.year, now.month);
-      final DateTime to = DateTime(now.year, now.month + 1);
-      final List<Sale> sales = await AppDatabase.instance.salesBetween(from, to);
-      final List<ProductionEntry> prod = await AppDatabase.instance.productionBetween(from, to);
+      final List<Entry> recent = all.where((Entry e) => now.difference(e.at).inDays < 31).toList();
       Directory(outDir).createSync(recursive: true);
-      File('$outDir/sales_report.pdf').writeAsBytesSync(await buildSalesReportPdf(
+      final Map<String, PartyAccount> accounts = computeAccounts(all);
+      File('$outDir/report.pdf').writeAsBytesSync(await buildPeriodReportPdf(
         periodLabel: monthTitle(now),
-        summary: SalesSummary(sales),
-        production: productionTotals(prod),
+        entries: recent,
+        accounts: accounts.values,
         fallbackCurrency: AppCurrency.syp,
       ));
-      final Sale first = sales.last;
-      File('$outDir/sale_invoice.pdf').writeAsBytesSync(await buildSalePdf(first, internal: false));
-      File('$outDir/sale_internal.pdf').writeAsBytesSync(await buildSalePdf(first, internal: true));
-      File('$outDir/sales.txt').writeAsStringSync(buildSalesReportText(monthTitle(now), SalesSummary(sales), AppCurrency.syp));
-    });
-  });
-
-  testWidgets('pdf', (WidgetTester tester) async {
-    await prepare(tester);
-    await tester.pumpWidget(_harness(controller, const SizedBox()));
-    await tester.runAsync(() async {
-      final DateTime now = DateTime.now();
-      final List<Payment> rows = await AppDatabase.instance
-          .paymentsBetween(DateTime(now.year, now.month), DateTime(now.year, now.month + 1));
-      final Map<String, Map<String, double>> byCat = <String, Map<String, double>>{};
-      final Map<String, double> grand = <String, double>{};
-      for (final Payment p in rows) {
-        addAmount(byCat.putIfAbsent(p.category, () => <String, double>{}), p.currency, p.amount);
-        addAmount(grand, p.currency, p.amount);
-      }
-      final ReportSnapshot snap = ReportSnapshot(
+      File('$outDir/report.txt').writeAsStringSync(buildPeriodText(
         periodLabel: monthTitle(now),
-        filterLabel: null,
-        categoryTotals: byCat,
-        grandTotals: grand,
-        filteredTotals: grand,
-        rows: rows,
-        fallbackCurrency: AppCurrency.syp,
-      );
-      final Uint8List pdf = await buildReportPdf(snap);
-      Directory(outDir).createSync(recursive: true);
-      File('$outDir/report.pdf').writeAsBytesSync(pdf);
-      File('$outDir/report.txt').writeAsStringSync(buildReportText(snap));
+        s: PeriodSummary(recent),
+        fallback: AppCurrency.syp,
+      ));
+      final PartyAccount acc = accounts[normalizeName('أبو محمود')]!;
+      final List<Entry> pe = await db.partyEntries('أبو محمود');
+      File('$outDir/account.pdf').writeAsBytesSync(
+          await buildPartyStatementPdf(account: acc, entries: pe, fallbackCurrency: AppCurrency.syp));
+      File('$outDir/account.txt').writeAsStringSync(buildPartyText(acc, pe, AppCurrency.syp));
+      final Entry sale = all.firstWhere((Entry e) => e.type == EntryType.sale && e.party == 'أبو محمود');
+      File('$outDir/invoice.pdf').writeAsBytesSync(await buildSaleInvoicePdf(sale, internal: false));
+      File('$outDir/invoice_internal.pdf').writeAsBytesSync(await buildSaleInvoicePdf(sale, internal: true));
+      final Entry goods = all.firstWhere((Entry e) => e.type == EntryType.goods);
+      File('$outDir/receipt.pdf').writeAsBytesSync(await buildReceiptPdf(goods));
+      File('$outDir/entry.txt').writeAsStringSync('${buildEntryText(sale)}\n\n${buildEntryText(goods)}');
     });
   });
 }
