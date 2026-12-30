@@ -101,9 +101,11 @@ final Set<String> _payVerbs = _set(<String>[
   'سلمت', 'سلّمت', 'سلمنا', 'سلمته', 'سلمتو', 'سلمتها', 'سلمتهم', 'سلمنالو', 'سلمتلو',
   'دفعت', 'دفعنا', 'دفعتلو', 'دفعتله', 'دفعتلها', 'دفعتلهم', 'دفعنالو', 'دفعنالهم',
   'عطيت', 'أعطيت', 'اعطيت', 'عطينا', 'أعطينا', 'عطيتو', 'عطيته', 'عطيتها', 'عطيناه', 'اعطيته',
-  'حاسبت', 'حاسبنا', 'حاسبتو', 'حاسبته', 'صرفت', 'صرفنا', 'سلفت', 'سلّفت', 'سلفنا',
+  'حاسبت', 'حاسبنا', 'حاسبتو', 'حاسبته', 'صرفت', 'صرفنا', 'سلفت', 'سلّفت', 'سلفنا', 'سلفتو', 'سلفته', 'سلفتها',
   'حولت', 'حوّلت', 'حولتلو', 'حولتله', 'تسليم', 'اديت', 'أديت', 'سلمه', 'سلمة', 'سلّمه', 'دفعتلن', 'سلمتن',
 ]);
+
+final Set<String> _advanceVerbs = _set(<String>['سلفت', 'سلّفت', 'سلفنا', 'سلفتو', 'سلفته', 'سلفتها']);
 
 final Set<String> _collectVerbs = _set(<String>[
   'قبضت', 'قبضنا', 'قبضتها', 'قبضتهم', 'قبضتو', 'استلمت', 'استلمنا', 'استلمتهم', 'استلمتها', 'استلمتو',
@@ -386,6 +388,8 @@ class CommandParser {
     // ---- نوع العملية
     int verbIdx = -1;
     EntryType? type;
+    bool bought = false; // «اشتريت»: الدفع عادةً كامل
+    bool advance = false; // «سلّفت»: سلفة عليه
     for (int i = 0; i < n && type == null; i++) {
       final List<String> forms = _baseForms(toks[i].norm, stripAl: false);
       for (final String f in forms) {
@@ -393,6 +397,7 @@ class CommandParser {
           type = EntryType.production;
         } else if (_buyVerbs.contains(f)) {
           type = EntryType.goods;
+          bought = true;
         } else if (_saleVerbs.contains(f)) {
           type = EntryType.sale;
           // «بعتلو مصاري» = أرسلت له مصاري
@@ -403,6 +408,7 @@ class CommandParser {
           }
         } else if (_payVerbs.contains(f)) {
           type = EntryType.pay;
+          advance = _advanceVerbs.contains(f);
         } else if (_collectVerbs.contains(f) || _goodsVerbs.contains(f)) {
           final bool canBeGoods = _goodsVerbs.contains(f);
           final bool goodsWord = _hasGoodsWordNotAfterPurpose(toks);
@@ -529,7 +535,8 @@ class CommandParser {
         d.paidMode = PaidMode.full;
       }
     }
-    if (kind == EntryType.pay && hasPhrase(_settlePhrases)) d.settles = true;
+    if (kind == EntryType.pay && (advance || hasPhrase(_settlePhrases))) d.settles = true;
+    if (kind == EntryType.goods && bought && d.paidMode == null) d.paidMode = PaidMode.full;
     if (kind == EntryType.sale) {
       if (hasPhrase(_customerPays)) {
         d.transportPayer = TransportPayer.customer;
